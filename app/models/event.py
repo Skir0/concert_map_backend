@@ -12,7 +12,7 @@ from sqlalchemy.orm import (
     relationship,
 )
 
-from app.db.base import Base
+from app.db.database import Base
 
 
 class Event(Base):
@@ -59,6 +59,21 @@ class Event(Base):
 
     image_url: Mapped[str | None] = mapped_column(
         String(1000),
+        nullable=True,
+    )
+
+    event_url: Mapped[str | None] = mapped_column(
+        String(1000),
+        nullable=True,
+    )
+
+    price: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+
+    age_restriction: Mapped[str | None] = mapped_column(
+        String(50),
         nullable=True,
     )
 

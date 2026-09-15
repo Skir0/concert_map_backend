@@ -1,8 +1,7 @@
-from sqlalchemy import String
+from sqlalchemy import Float, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from geoalchemy2 import Geography
 
-from app.db.base import Base
+from app.db.database import Base
 
 
 class Venue(Base):
@@ -30,12 +29,16 @@ class Venue(Base):
         nullable=True,
     )
 
-    location = mapped_column(
-        Geography(
-            geometry_type="POINT",
-            srid=4326,
-        ),
-        nullable=False,
+    latitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+        index=True,
+    )
+
+    longitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+        index=True,
     )
 
     events = relationship(
