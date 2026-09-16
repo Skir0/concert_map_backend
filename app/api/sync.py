@@ -20,27 +20,26 @@ async def get_db():
 @router.post("/kudago")
 async def sync_kudago(
     city: str = "msk",
-    page_size: int = 100,
+    page: int = 1,
+    page_size: int = 20,
     db: AsyncSession = Depends(get_db),
 ):
-    kudago = KudaGoService()
+    kudago_service = KudaGoService()
 
-    data = await kudago.get_events(
+    events = await kudago_service.get_events(
         city=city,
-        page=1,
+        page=page,
         page_size=page_size,
     )
 
-    events = data.get("results", [])
-
     sync_service = EventSyncService(db)
 
-    count = await sync_service.sync_events(
+    synced = await sync_service.sync_events(
         events
     )
 
     return {
         "status": "ok",
-        "city": city,
-        "synced": count,
+        "received": len(events),
+        "synced": synced,
     }

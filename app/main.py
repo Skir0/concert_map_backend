@@ -5,7 +5,6 @@ from app.api.concerts import router as concerts_router
 from app.api.events import router as events_router
 from app.api.sync import router as sync_router
 
-
 app = FastAPI(
     title="ConcertMap API",
     version="1.0.0",

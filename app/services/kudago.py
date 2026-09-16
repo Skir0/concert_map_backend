@@ -10,32 +10,25 @@ BASE_URL = "https://kudago.com/public-api/v1.4"
 class KudaGoService:
 
     async def get_events(
-        self,
-        city: Optional[str] = None,
-        page: int = 1,
-        page_size: int = 20,
-    ):
-        params = {
-            "lang": "ru",
-            "page": page,
-            "page_size": page_size,
-            "actual_since": int(datetime.now(timezone.utc).timestamp()),
-            "categories": "concert",
-            "expand": "place,participants",
-        }
+            self,
+            city: str = "msk",
+            page: int = 1,
+            page_size: int = 20,
+    ) -> list[dict]:
+        response = await self.client.get(
+            "...",
+            params={
+                "location": city,
+                "page": page,
+                "page_size": page_size,
+            },
+        )
 
-        if city:
-            params["location"] = city
+        response.raise_for_status()
 
-        async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.get(
-                f"{BASE_URL}/events/",
-                params=params,
-            )
+        data = response.json()
 
-            response.raise_for_status()
-
-            return response.json()
+        return data.get("results", [])
 
     async def get_event(self, event_id: int):
         params = {

@@ -1,19 +1,7 @@
-from datetime import datetime
-
-from fastapi import (
-    APIRouter,
-    Depends,
-    HTTPException,
-    Query,
-)
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import async_session
-from app.schemas.event import (
-    EventListItem,
-    EventMapItem,
-    EventResponse,
-)
 from app.services.events import EventService
 
 
@@ -28,70 +16,29 @@ async def get_db():
         yield session
 
 
-@router.get(
-    "/",
-    response_model=list[EventListItem],
-)
+@router.get("/")
 async def get_events(
-    city: str | None = None,
-    artist_id: int | None = None,
-    date_from: datetime | None = None,
-    date_to: datetime | None = None,
-    limit: int = Query(
-        default=20,
-        ge=1,
-        le=100,
-    ),
-    offset: int = Query(
-        default=0,
-        ge=0,
-    ),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
 ):
     service = EventService(db)
 
-    return await service.get_events(
-        city=city,
-        artist_id=artist_id,
-        date_from=date_from,
-        date_to=date_to,
+    events = await service.get_events(
         limit=limit,
         offset=offset,
     )
 
+    return events
 
-@router.get(
-    "/map",
-    response_model=list[EventMapItem],
-)
+
+@router.get("/map")
 async def get_map_events(
-    north: float = Query(
-        ...,
-        ge=-90,
-        le=90,
-    ),
-    south: float = Query(
-        ...,
-        ge=-90,
-        le=90,
-    ),
-    east: float = Query(
-        ...,
-        ge=-180,
-        le=180,
-    ),
-    west: float = Query(
-        ...,
-        ge=-180,
-        le=180,
-    ),
-    date_from: datetime | None = None,
-    date_to: datetime | None = None,
-    limit: int = Query(
-        default=100,
-        ge=1,
-        le=500,
-    ),
+    north: float = Query(...),
+    south: float = Query(...),
+    east: float = Query(...),
+    west: float = Query(...),
+    limit: int = Query(100, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
 ):
     if south > north:
@@ -107,50 +54,20 @@ async def get_map_events(
         south=south,
         east=east,
         west=west,
-        date_from=date_from,
-        date_to=date_to,
         limit=limit,
     )
 
-    result = []
-
-    for event in events:
-        if not event.venue:
-            continue
-
-        if (
-            event.venue.latitude is None
-            or event.venue.longitude is None
-        ):
-            continue
-
-        result.append(
-            EventMapItem(
-                id=event.id,
-                title=event.title,
-                start_datetime=event.start_datetime,
-                artist=event.artist,
-                latitude=event.venue.latitude,
-                longitude=event.venue.longitude,
-            )
-        )
-
-    return result
+    return events
 
 
-@router.get(
-    "/{event_id}",
-    response_model=EventResponse,
-)
+@router.get("/{event_id}")
 async def get_event(
     event_id: int,
     db: AsyncSession = Depends(get_db),
 ):
     service = EventService(db)
 
-    event = await service.get_event(
-        event_id
-    )
+    event = await service.get_event(event_id)
 
     if event is None:
         raise HTTPException(
