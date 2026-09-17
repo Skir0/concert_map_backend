@@ -7,11 +7,8 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from app.database.database import Base
-
-# Импортируем все модели, которые должны попасть в миграции
-from app.models.artist import Artist
-
+import app.models  # noqa: F401
+from app.db.database import Base
 
 # Загружаем переменные из .env
 load_dotenv()

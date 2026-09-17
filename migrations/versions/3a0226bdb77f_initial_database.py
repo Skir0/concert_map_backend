@@ -1,4 +1,4 @@
-"""initial database
+"""initial db
 
 Revision ID: 3a0226bdb77f
 Revises: 
