@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 from app.db.database import async_session
 from app.models.artist import Artist
 from app.schemas.artist import ArtistResponse
-from app.schemas.event import EventListItem
+from app.schemas.db_event import EventListItem
 
 
 router = APIRouter(

@@ -6,8 +6,8 @@ from app.services.events import EventService
 
 
 router = APIRouter(
-    prefix="/api/events",
-    tags=["Events"],
+    prefix="/api/db/events",
+    tags=["DB Events"],
 )
 
 

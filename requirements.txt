@@ -3,6 +3,7 @@ uvicorn[standard]
 
 sqlalchemy
 asyncpg
+greenlet
 
 alembic
 

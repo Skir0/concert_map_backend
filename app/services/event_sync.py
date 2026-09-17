@@ -21,7 +21,11 @@ class EventSyncService:
         synced_count = 0
 
         for event_data in events:
-            await self._sync_event(event_data)
+            try:
+                await self._sync_event(event_data)
+            except ValueError:
+                continue
+
             synced_count += 1
 
         await self.session.commit()
@@ -37,6 +41,15 @@ class EventSyncService:
         if external_id is None:
             raise ValueError(
                 "KudaGo event does not contain id"
+            )
+
+        start_datetime = self._get_start_datetime(
+            event_data
+        )
+
+        if start_datetime is None:
+            raise ValueError(
+                "KudaGo event does not contain start date"
             )
 
         event = await self._get_event_by_external_id(
@@ -76,29 +89,34 @@ class EventSyncService:
             event_data.get("age_restriction")
         )
 
-        self._set_dates(
-            event,
-            event_data,
+        event.start_datetime = start_datetime
+        event.end_datetime = self._get_end_datetime(
+            event_data
         )
 
         venue_data = event_data.get("place")
 
-        if venue_data:
+        if not isinstance(venue_data, dict):
+            venue_data = {}
+
+        with self.session.no_autoflush:
             venue = await self._sync_venue(
                 venue_data
             )
 
             event.venue = venue
 
-        participants = event_data.get(
-            "participants"
-        )
+            participants = event_data.get(
+                "participants"
+            )
 
-        artist_data = self._get_artist(
-            participants
-        )
+            artist_data = self._get_artist(
+                participants
+            )
 
-        if artist_data:
+            if artist_data is None:
+                artist_data = {}
+
             artist = await self._sync_artist(
                 artist_data
             )
@@ -161,7 +179,7 @@ class EventSyncService:
         self,
         data: dict[str, Any],
     ) -> Artist:
-        name = data.get("name")
+        name = data.get("name") or "Unknown artist"
 
         result = await self.session.execute(
             select(Artist).where(
@@ -173,12 +191,12 @@ class EventSyncService:
 
         if artist is None:
             artist = Artist(
-                name=name or "Unknown artist"
+                name=name
             )
 
             self.session.add(artist)
 
-        artist.name = name or artist.name
+        artist.name = name
 
         artist.description = data.get(
             "description"
@@ -254,38 +272,58 @@ class EventSyncService:
         return str(price)
 
     @staticmethod
-    def _set_dates(
-        event: Event,
+    def _get_start_datetime(
         data: dict[str, Any],
-    ) -> None:
+    ) -> datetime | None:
+        date = EventSyncService._get_first_date(data)
+
+        if date is None:
+            return None
+
+        start = date.get("start")
+
+        if not start:
+            return None
+
+        return datetime.fromtimestamp(
+            start,
+            tz=timezone.utc,
+        )
+
+    @staticmethod
+    def _get_end_datetime(
+        data: dict[str, Any],
+    ) -> datetime | None:
+        date = EventSyncService._get_first_date(data)
+
+        if date is None:
+            return None
+
+        end = date.get("end")
+
+        if not end:
+            return None
+
+        return datetime.fromtimestamp(
+            end,
+            tz=timezone.utc,
+        )
+
+    @staticmethod
+    def _get_first_date(
+        data: dict[str, Any],
+    ) -> dict[str, Any] | None:
         dates = data.get("dates")
 
         if not isinstance(dates, list):
-            return
+            return None
 
         if not dates:
-            return
+            return None
 
         date = dates[0]
 
         if not isinstance(date, dict):
-            return
+            return None
 
-        start = date.get("start")
-        end = date.get("end")
-
-        if start:
-            event.start_datetime = (
-                datetime.fromtimestamp(
-                    start,
-                    tz=timezone.utc,
-                )
-            )
-
-        if end:
-            event.end_datetime = (
-                datetime.fromtimestamp(
-                    end,
-                    tz=timezone.utc,
-                )
-            )
+        return date

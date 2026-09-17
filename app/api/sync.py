@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import async_session
@@ -19,18 +20,29 @@ async def get_db():
 
 @router.post("/kudago")
 async def sync_kudago(
-    city: str = "msk",
-    page: int = 1,
-    page_size: int = 20,
+    city: str = Query(default="msk"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
     kudago_service = KudaGoService()
 
-    events = await kudago_service.get_events(
-        city=city,
-        page=page,
-        page_size=page_size,
-    )
+    try:
+        events = await kudago_service.get_events(
+            city=city,
+            page=page,
+            page_size=page_size,
+        )
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(
+            status_code=exc.response.status_code,
+            detail="KudaGo API returned an error",
+        ) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="KudaGo API is unavailable",
+        ) from exc
 
     sync_service = EventSyncService(db)
 
