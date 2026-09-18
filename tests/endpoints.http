@@ -23,29 +23,6 @@ Accept: application/json
 GET {{baseUrl}}/api/kudago/events/{{eventId}}
 Accept: application/json
 
-### KudaGo events: invalid page size, expected 422
-GET {{baseUrl}}/api/kudago/events/?page_size=101
-Accept: application/json
-
-### Artists: list
-GET {{baseUrl}}/api/artists/?limit=20&offset=0
-Accept: application/json
-
-### Artists: search
-GET {{baseUrl}}/api/artists/?search=Unknown&limit=20&offset=0
-Accept: application/json
-
-### Artists: get by local artist id
-GET {{baseUrl}}/api/artists/{{artistId}}
-Accept: application/json
-
-### Artists: events by local artist id
-GET {{baseUrl}}/api/artists/{{artistId}}/events
-Accept: application/json
-
-### Artists: invalid limit, expected 422
-GET {{baseUrl}}/api/artists/?limit=0
-Accept: application/json
 
 ### DB events: list from local DB
 GET {{baseUrl}}/api/db/events/

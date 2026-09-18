@@ -12,7 +12,7 @@ app = FastAPI(
 
 
 app.include_router(kudago_events_router)
-app.include_router(artists_router)
+#app.include_router(artists_router)
 app.include_router(db_events_router)
 app.include_router(sync_router)
 
