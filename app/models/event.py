@@ -1,105 +1,32 @@
-from datetime import datetime
+from __future__ import annotations
 
-from sqlalchemy import (
-    DateTime,
-    ForeignKey,
-    String,
-    Text,
-)
-from sqlalchemy.orm import (
-    Mapped,
-    mapped_column,
-    relationship,
-)
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import DateTime, Double, ForeignKey, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
+
+if TYPE_CHECKING:
+    from app.models.application import Application
+    from app.models.artist import Artist
+    from app.models.group import Group
 
 
 class Event(Base):
     __tablename__ = "events"
 
-    id: Mapped[int] = mapped_column(
-        primary_key=True,
-        autoincrement=True,
-    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kudago_id: Mapped[int] = mapped_column(unique=True)
+    artist_id: Mapped[int] = mapped_column(ForeignKey("artists.id"))
+    title: Mapped[str] = mapped_column(Text)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    place_name: Mapped[str] = mapped_column(Text)
+    latitude: Mapped[float] = mapped_column(Double)
+    longitude: Mapped[float] = mapped_column(Double)
+    event_url: Mapped[str] = mapped_column(Text)
 
-    title: Mapped[str] = mapped_column(
-        String(500),
-        nullable=False,
-        index=True,
-    )
-
-    description: Mapped[str | None] = mapped_column(
-        Text,
-        nullable=True,
-    )
-
-    artist_id: Mapped[int] = mapped_column(
-        ForeignKey("artists.id"),
-        nullable=False,
-        index=True,
-    )
-
-    venue_id: Mapped[int] = mapped_column(
-        ForeignKey("venues.id"),
-        nullable=False,
-        index=True,
-    )
-
-    start_datetime: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        index=True,
-    )
-
-    end_datetime: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
-        nullable=True,
-    )
-
-    image_url: Mapped[str | None] = mapped_column(
-        String(1000),
-        nullable=True,
-    )
-
-    event_url: Mapped[str | None] = mapped_column(
-        String(1000),
-        nullable=True,
-    )
-
-    price: Mapped[str | None] = mapped_column(
-        String(255),
-        nullable=True,
-    )
-
-    age_restriction: Mapped[str | None] = mapped_column(
-        String(50),
-        nullable=True,
-    )
-
-    status: Mapped[str] = mapped_column(
-        String(50),
-        nullable=False,
-        default="upcoming",
-        index=True,
-    )
-
-    source: Mapped[str | None] = mapped_column(
-        String(100),
-        nullable=True,
-    )
-
-    external_id: Mapped[str | None] = mapped_column(
-        String(255),
-        nullable=True,
-    )
-
-    artist = relationship(
-        "Artist",
-        back_populates="events",
-    )
-
-    venue = relationship(
-        "Venue",
-        back_populates="events",
-    )
+    artist: Mapped[Artist] = relationship(back_populates="events")
+    groups: Mapped[list[Group]] = relationship(back_populates="event")
+    applications: Mapped[list[Application]] = relationship(back_populates="event")

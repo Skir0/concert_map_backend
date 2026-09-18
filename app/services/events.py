@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.event import Event
-from app.models.venue import Venue
 
 
 class EventService:
@@ -20,11 +19,8 @@ class EventService:
     ):
         query = (
             select(Event)
-            .options(
-                selectinload(Event.artist),
-                selectinload(Event.venue),
-            )
-            .order_by(Event.start_datetime)
+            .options(selectinload(Event.artist))
+            .order_by(Event.starts_at)
             .limit(limit)
             .offset(offset)
         )
@@ -39,45 +35,10 @@ class EventService:
     ):
         query = (
             select(Event)
-            .options(
-                selectinload(Event.artist),
-                selectinload(Event.venue),
-            )
+            .options(selectinload(Event.artist))
             .where(Event.id == event_id)
         )
 
         result = await self.db.execute(query)
 
         return result.scalar_one_or_none()
-
-    async def get_map_events(
-        self,
-        north: float,
-        south: float,
-        east: float,
-        west: float,
-        limit: int = 100,
-    ):
-        now = datetime.now(timezone.utc)
-
-        query = (
-            select(Event)
-            .join(Event.venue)
-            .options(
-                selectinload(Event.artist),
-                selectinload(Event.venue),
-            )
-            .where(
-                Venue.latitude >= south,
-                Venue.latitude <= north,
-                Venue.longitude >= west,
-                Venue.longitude <= east,
-                Event.start_datetime >= now,
-            )
-            .order_by(Event.start_datetime)
-            .limit(limit)
-        )
-
-        result = await self.db.execute(query)
-
-        return result.scalars().unique().all()
