@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import async_session
+from app.schemas.db_event import EventListItem, EventMapItem, EventResponse
 from app.services.events import EventService
 
 
@@ -16,7 +17,7 @@ async def get_db():
         yield session
 
 
-@router.get("/")
+@router.get("/", response_model=list[EventListItem])
 async def get_events(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
@@ -31,36 +32,7 @@ async def get_events(
 
     return events
 
-
-@router.get("/map")
-async def get_map_events(
-    north: float = Query(...),
-    south: float = Query(...),
-    east: float = Query(...),
-    west: float = Query(...),
-    limit: int = Query(100, ge=1, le=500),
-    db: AsyncSession = Depends(get_db),
-):
-    if south > north:
-        raise HTTPException(
-            status_code=400,
-            detail="south must be less than north",
-        )
-
-    service = EventService(db)
-
-    events = await service.get_map_events(
-        north=north,
-        south=south,
-        east=east,
-        west=west,
-        limit=limit,
-    )
-
-    return events
-
-
-@router.get("/{event_id}")
+@router.get("/{event_id}", response_model=EventResponse)
 async def get_event(
     event_id: int,
     db: AsyncSession = Depends(get_db),

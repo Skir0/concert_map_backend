@@ -28,14 +28,6 @@ Accept: application/json
 GET {{baseUrl}}/api/db/events/
 Accept: application/json
 
-### DB events: map bounds from local DB
-GET {{baseUrl}}/api/db/events/map?north=90&south=-90&east=180&west=-180&limit=100
-Accept: application/json
-
-### DB events: invalid map bounds, expected 400
-GET {{baseUrl}}/api/db/events/map?north=10&south=20&east=180&west=-180
-Accept: application/json
-
 ### DB events: get by local DB event id
 GET {{baseUrl}}/api/db/events/{{eventId}}
 Accept: application/json
