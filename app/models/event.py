@@ -3,30 +3,52 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, Double, ForeignKey, Text
+from sqlalchemy import DateTime, Double, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
 
 if TYPE_CHECKING:
     from app.models.application import Application
-    from app.models.artist import Artist
     from app.models.group import Group
 
 
 class Event(Base):
     __tablename__ = "events"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    kudago_id: Mapped[int] = mapped_column(unique=True)
-    artist_id: Mapped[int] = mapped_column(ForeignKey("artists.id"))
-    title: Mapped[str] = mapped_column(Text)
-    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    place_name: Mapped[str] = mapped_column(Text)
-    latitude: Mapped[float] = mapped_column(Double)
-    longitude: Mapped[float] = mapped_column(Double)
-    event_url: Mapped[str] = mapped_column(Text)
+    id: Mapped[int] = mapped_column(
+        primary_key=True
+    )
 
-    artist: Mapped[Artist] = relationship(back_populates="events")
-    groups: Mapped[list[Group]] = relationship(back_populates="event")
-    applications: Mapped[list[Application]] = relationship(back_populates="event")
+    kudago_id: Mapped[int] = mapped_column(
+        unique=True,
+        nullable=False
+    )
+
+    artist_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    title: Mapped[str] = mapped_column(
+        nullable=False
+    )
+
+    starts_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False
+    )
+
+    place_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    latitude: Mapped[float | None] = mapped_column(Double, nullable=True)
+
+    longitude: Mapped[float | None] = mapped_column(Double, nullable=True)
+
+    event_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    groups: Mapped[list[Group]] = relationship(
+        back_populates="event",
+        cascade="all, delete-orphan",
+    )
+    applications: Mapped[list[Application]] = relationship(
+        back_populates="event",
+        cascade="all, delete-orphan",
+    )

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, ForeignKey, Text
+from sqlalchemy import Boolean, ForeignKey, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -16,13 +16,28 @@ class Group(Base):
     __tablename__ = "groups"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    concert_id: Mapped[int] = mapped_column(ForeignKey("events.id"))
-    purpose: Mapped[str] = mapped_column(Text)
-    departure_city: Mapped[str | None] = mapped_column(Text)
-    transport: Mapped[str | None] = mapped_column(Text)
-    company_style: Mapped[str] = mapped_column(Text)
-    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
-    telegram_invite_url: Mapped[str | None] = mapped_column(Text)
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("events.id"),
+        nullable=False,
+    )
+    departure_city: Mapped[str | None] = mapped_column(Text, nullable=True)
+    shared_accommodation: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+    average_age: Mapped[str | None] = mapped_column(Text, nullable=True)
+    telegram_invite_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    current_people_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+    max_people_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     event: Mapped[Event] = relationship(back_populates="groups")
-    applications: Mapped[list[Application]] = relationship(back_populates="group")
+    applications: Mapped[list[Application]] = relationship(
+        back_populates="group"
+    )

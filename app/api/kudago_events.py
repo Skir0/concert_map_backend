@@ -13,7 +13,7 @@ kudago_service = KudaGoService()
 
 
 @router.get("/")
-async def get_concerts(
+async def get_events(
     city: str | None = Query(
         default=None,
         description="Код города KudaGo, например msk",
@@ -47,7 +47,7 @@ async def get_concerts(
 
 
 @router.get("/{event_id}")
-async def get_concert(
+async def get_event(
     event_id: int,
 ):
     try:
@@ -59,7 +59,7 @@ async def get_concert(
         if exc.response.status_code == 404:
             raise HTTPException(
                 status_code=404,
-                detail="Concert not found",
+                detail="Event not found",
             ) from exc
 
         raise HTTPException(

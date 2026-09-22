@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Any
 
 import httpx
 
@@ -6,26 +7,31 @@ import httpx
 BASE_URL = "https://kudago.com/public-api/v1.4"
 TIMEOUT = httpx.Timeout(20, connect=20)
 
+EVENT_FIELDS = "id,title,dates,place,site_url,participants"
+
 
 class KudaGoService:
 
     async def get_events(
-            self,
-            city: str = "msk",
-            page: int = 1,
-            page_size: int = 20,
-    ) -> list[dict]:
+        self,
+        city: str = "msk",
+        page: int = 1,
+        page_size: int = 20,
+    ) -> list[dict[str, Any]]:
+
         params = {
             "lang": "ru",
             "location": city or "msk",
             "categories": "concert",
-            "actual_since": int(
-                datetime.now(timezone.utc).timestamp()
-            ),
-            "fields": (
-                "id,title,dates,place,description,site_url,"
-                "images,price,age_restriction,participants"
-            ),
+            "actual_since": datetime.now(timezone.utc).isoformat(),
+
+            # Получаем только необходимые поля
+            "fields": EVENT_FIELDS,
+
+            # Критически важно:
+            # раскрываем place, dates и participants
+            "expand": "place,dates,participants",
+
             "page": page,
             "page_size": page_size,
         }
@@ -41,12 +47,19 @@ class KudaGoService:
 
             data = response.json()
 
-        return data.get("results", [])
+        results = data.get("results", [])
 
-    async def get_event(self, event_id: int):
+        return results if isinstance(results, list) else []
+
+    async def get_event(
+        self,
+        event_id: int,
+    ) -> dict[str, Any]:
+
         params = {
             "lang": "ru",
-            "expand": "place,participants",
+            "fields": EVENT_FIELDS,
+            "expand": "place,dates,participants",
         }
 
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
@@ -60,30 +73,14 @@ class KudaGoService:
 
             return response.json()
 
-    async def get_cities(self):
-        params = {
-            "lang": "ru",
-            "fields": "slug,name,timezone,coords",
-        }
-
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            response = await self._get_with_retries(
-                client,
-                f"{BASE_URL}/locations/",
-                params=params,
-            )
-
-            response.raise_for_status()
-
-            return response.json()
-
     @staticmethod
     async def _get_with_retries(
         client: httpx.AsyncClient,
         url: str,
-        params: dict,
+        params: dict[str, Any],
         attempts: int = 3,
     ) -> httpx.Response:
+
         last_error: httpx.RequestError | None = None
 
         for _ in range(attempts):

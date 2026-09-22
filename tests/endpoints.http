@@ -1,7 +1,6 @@
 @baseUrl = http://localhost:8000
 @city = msk
 @eventId = 2
-@artistId = 1
 
 ### Root
 GET {{baseUrl}}/
