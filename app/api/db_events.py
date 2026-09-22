@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import async_session
-from app.schemas.db_event import EventListItem, EventMapItem, EventResponse
+from app.schemas.db_event import EventListItem, EventResponse
 from app.services.events import EventService
 
 
@@ -10,8 +10,6 @@ router = APIRouter(
     prefix="/api/db/events",
     tags=["DB Events"],
 )
-
-
 async def get_db():
     async with async_session() as session:
         yield session

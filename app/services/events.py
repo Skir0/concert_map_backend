@@ -1,8 +1,5 @@
-from datetime import datetime, timezone
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.models.event import Event
 
@@ -19,7 +16,6 @@ class EventService:
     ):
         query = (
             select(Event)
-            .options(selectinload(Event.artist))
             .order_by(Event.starts_at)
             .limit(limit)
             .offset(offset)
@@ -35,7 +31,6 @@ class EventService:
     ):
         query = (
             select(Event)
-            .options(selectinload(Event.artist))
             .where(Event.id == event_id)
         )
 
