@@ -36,7 +36,7 @@ GET {{baseUrl}}/api/db/events/?limit=101
 Accept: application/json
 
 ### Sync: import concerts from KudaGo into local DB
-POST {{baseUrl}}/api/sync/kudago?city={{city}}&page=3&page_size=10
+POST {{baseUrl}}/api/sync/kudago?city={{city}}&page=4&page_size=10
 Accept: application/json
 
 ### Sync: small import smoke test
