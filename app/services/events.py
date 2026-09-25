@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,13 +15,15 @@ class EventService:
         self,
         limit: int = 20,
         offset: int = 0,
+        starts_from: datetime | None = None,
+        starts_to: datetime | None = None,
     ):
-        query = (
-            select(Event)
-            .order_by(Event.starts_at)
-            .limit(limit)
-            .offset(offset)
-        )
+        query = select(Event)
+        if starts_from is not None:
+            query = query.where(Event.starts_at >= starts_from)
+        if starts_to is not None:
+            query = query.where(Event.starts_at <= starts_to)
+        query = query.order_by(Event.starts_at).limit(limit).offset(offset)
 
         result = await self.db.execute(query)
 

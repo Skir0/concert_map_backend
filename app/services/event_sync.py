@@ -22,9 +22,10 @@ class EventSyncService:
     async def sync_events(
         self,
         events: list[dict[str, Any]],
-    ) -> int:
+    ) -> dict[str, int]:
 
-        synced_count = 0
+        parsed_events: list[KudaGoEventPayload] = []
+        skipped_count = 0
 
         for raw_event in events:
 
@@ -33,37 +34,52 @@ class EventSyncService:
                     raw_event
                 )
 
-                await self._sync_event(event)
+                parsed_events.append(event)
 
             except (
                 ValidationError,
                 ValueError,
             ):
-                # Некорректное событие
-                # не попадает в БД.
+                skipped_count += 1
                 continue
 
-            synced_count += 1
+        existing_events: dict[int, Event] = {}
+        if parsed_events:
+            result = await self.session.execute(
+                select(Event).where(
+                    Event.kudago_id.in_([event.id for event in parsed_events])
+                )
+            )
+            existing_events = {
+                event.kudago_id: event
+                for event in result.scalars().all()
+            }
+
+        for event_data in parsed_events:
+            self._apply_event(existing_events.get(event_data.id), event_data)
 
         await self.session.commit()
 
-        return synced_count
+        return {
+            "synced": len(parsed_events),
+            "skipped": skipped_count,
+        }
 
     async def _sync_event(
             self,
             event_data: KudaGoEventPayload,
     ) -> Event:
-        event = await self._get_event_by_kudago_id(
-            event_data.id
-        )
+        event = await self._get_event_by_kudago_id(event_data.id)
+        return self._apply_event(event, event_data)
 
+    def _apply_event(
+        self,
+        event: Event | None,
+        event_data: KudaGoEventPayload,
+    ) -> Event:
         if event is None:
-            event = Event(
-                kudago_id=event_data.id,
-            )
-
+            event = Event(kudago_id=event_data.id)
             self.session.add(event)
-
         event.title = event_data.title
         event.artist_name = self._get_artist_name(event_data)
 
