@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="700" viewBox="0 0 1100 700" role="img" aria-labelledby="title desc">
+  <title id="title">ER-диаграмма ConcertMap Backend</title>
+  <desc id="desc">Пять таблиц: events, users, groups, applications и sync_runs. Внешние ключи связывают группы и заявки с событиями, заявки с пользователями и необязательной группой.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, sans-serif; fill: #172033; font-size: 14px; }
+      .box { fill: #fff; stroke: #475569; stroke-width: 2; }
+      .head { fill: #dbeafe; }
+      .tbl { font-weight: 700; font-size: 17px; }
+      .line { stroke: #64748b; stroke-width: 2; fill: none; }
+      .rel { font-size: 12px; fill: #475569; }
+    </style>
+  </defs>
+  <text x="550" y="32" class="tbl" text-anchor="middle" font-size="22">ER-диаграмма ConcertMap Backend</text>
+
+  <!-- events -->
+  <rect x="390" y="60" width="330" height="230" rx="5" class="box"/>
+  <path d="M390 100h330" stroke="#475569" stroke-width="2"/>
+  <path d="M390 60h330v40H390z" class="head"/>
+  <text x="555" y="86" class="tbl" text-anchor="middle">events</text>
+  <text x="410" y="126">PK  id: integer</text>
+  <text x="410" y="151">UQ  kudago_id: integer</text>
+  <text x="410" y="176">artist_name: text, nullable</text>
+  <text x="410" y="201">title: text</text>
+  <text x="410" y="226">starts_at: timestamptz</text>
+  <text x="410" y="251">place_name, latitude, longitude</text>
+  <text x="410" y="276">event_url: text, nullable</text>
+
+  <!-- users -->
+  <rect x="35" y="390" width="270" height="160" rx="5" class="box"/>
+  <path d="M35 430h270" stroke="#475569" stroke-width="2"/>
+  <path d="M35 390h270v40H35z" class="head"/>
+  <text x="170" y="416" class="tbl" text-anchor="middle">users</text>
+  <text x="55" y="456">PK  id: bigint</text>
+  <text x="55" y="481">nickname: text</text>
+  <text x="55" y="506">telegram_url: text, nullable</text>
+  <text x="55" y="531">city: text, nullable</text>
+
+  <!-- groups -->
+  <rect x="390" y="390" width="330" height="210" rx="5" class="box"/>
+  <path d="M390 430h330" stroke="#475569" stroke-width="2"/>
+  <path d="M390 390h330v40H390z" class="head"/>
+  <text x="555" y="416" class="tbl" text-anchor="middle">groups</text>
+  <text x="410" y="456">PK  id: integer</text>
+  <text x="410" y="481">FK  event_id → events.id</text>
+  <text x="410" y="506">departure_city, average_age</text>
+  <text x="410" y="531">shared_accommodation: boolean</text>
+  <text x="410" y="556">telegram_invite_url: text, nullable</text>
+  <text x="410" y="581">current_people_count, max_people_count</text>
+
+  <!-- applications -->
+  <rect x="790" y="390" width="275" height="160" rx="5" class="box"/>
+  <path d="M790 430h275" stroke="#475569" stroke-width="2"/>
+  <path d="M790 390h275v40H790z" class="head"/>
+  <text x="927" y="416" class="tbl" text-anchor="middle">applications</text>
+  <text x="810" y="456">PK  id: integer</text>
+  <text x="810" y="481">FK  event_id → events.id</text>
+  <text x="810" y="506">FK  user_id → users.id</text>
+  <text x="810" y="531">FK  group_id → groups.id, nullable</text>
+  <text x="810" y="546" class="rel">UQ (event_id, user_id)</text>
+
+  <!-- sync_runs -->
+  <rect x="35" y="80" width="270" height="210" rx="5" class="box"/>
+  <path d="M35 120h270" stroke="#475569" stroke-width="2"/>
+  <path d="M35 80h270v40H35z" class="head"/>
+  <text x="170" y="106" class="tbl" text-anchor="middle">sync_runs</text>
+  <text x="55" y="146">PK  id: integer</text>
+  <text x="55" y="171">city: varchar(32)</text>
+  <text x="55" y="196">page_size, status</text>
+  <text x="55" y="221">received, synced, skipped</text>
+  <text x="55" y="246">error: text, nullable</text>
+  <text x="55" y="271">created_at, started_at, finished_at</text>
+
+  <!-- Relationships -->
+  <path d="M490 290v65h65v35" class="line"/>
+  <text x="565" y="340" class="rel">1 : 0..N</text>
+  <path d="M620 290v65h307v35" class="line"/>
+  <text x="810" y="340" class="rel">1 : 0..N</text>
+  <path d="M170 550v75h757v-75" class="line"/>
+  <text x="520" y="617" class="rel">1 : 0..N</text>
+  <path d="M720 510h70" class="line"/>
+  <text x="737" y="500" class="rel">0..1 : 0..N</text>
+  <text x="550" y="650" class="rel" text-anchor="middle">FK = внешний ключ · PK = первичный ключ · UQ = уникальное ограничение</text>
+</svg>
