@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +21,8 @@ async def get_db():
 async def get_events(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    starts_from: datetime | None = Query(None),
+    starts_to: datetime | None = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
     service = EventService(db)
@@ -26,6 +30,8 @@ async def get_events(
     events = await service.get_events(
         limit=limit,
         offset=offset,
+        starts_from=starts_from,
+        starts_to=starts_to,
     )
 
     return events

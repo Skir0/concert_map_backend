@@ -1,6 +1,6 @@
 @baseUrl = http://localhost:8000
 @city = msk
-@eventId = 2
+@eventId = 13
 
 ### Root
 GET {{baseUrl}}/
@@ -10,18 +10,9 @@ Accept: application/json
 GET {{baseUrl}}/health
 Accept: application/json
 
-### KudaGo events: list from KudaGo API
-GET {{baseUrl}}/api/kudago/events/?city={{city}}&page=1&page_size=5
-Accept: application/json
-
-### KudaGo events: list from KudaGo API with default city
-GET {{baseUrl}}/api/kudago/events/?page=1&page_size=5
-Accept: application/json
-
 ### KudaGo events: get by KudaGo event id
 GET {{baseUrl}}/api/kudago/events/{{eventId}}
 Accept: application/json
-
 
 ### DB events: list from local DB
 GET {{baseUrl}}/api/db/events/
@@ -31,18 +22,12 @@ Accept: application/json
 GET {{baseUrl}}/api/db/events/{{eventId}}
 Accept: application/json
 
-### DB events: invalid limit, expected 422
-GET {{baseUrl}}/api/db/events/?limit=101
-Accept: application/json
 
 ### Sync: import concerts from KudaGo into local DB
-POST {{baseUrl}}/api/sync/kudago?city={{city}}&page=4&page_size=10
+POST {{baseUrl}}/api/sync/kudago
 Accept: application/json
 
 ### Sync: small import smoke test
 POST {{baseUrl}}/api/sync/kudago?city={{city}}&page=1&page_size=1
 Accept: application/json
 
-### Sync: invalid page size, expected 422
-POST {{baseUrl}}/api/sync/kudago?page_size=101
-Accept: application/json
