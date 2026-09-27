@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 
 from pydantic import ValidationError
@@ -9,6 +10,8 @@ from app.schemas.kudago_event import (
     KudaGoEventPayload,
     parse_kudago_event,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class EventSyncService:
@@ -59,6 +62,12 @@ class EventSyncService:
             self._apply_event(existing_events.get(event_data.id), event_data)
 
         await self.session.commit()
+
+        logger.info(
+            "Event sync saved to database: synced=%s, skipped=%s",
+            len(parsed_events),
+            skipped_count,
+        )
 
         return {
             "synced": len(parsed_events),
