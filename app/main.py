@@ -1,8 +1,16 @@
+import logging
+
 from fastapi import FastAPI
 
 from app.api.db_events import router as db_events_router
 from app.api.kudago_events import router as kudago_events_router
 from app.api.sync import router as sync_router
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+logging.getLogger("app").setLevel(logging.INFO)
 
 app = FastAPI(
     title="ConcertMap API",

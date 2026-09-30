@@ -48,7 +48,8 @@ async def test_get_events_calls_kudago_events_endpoint(monkeypatch):
         }
     ]
     assert captured["url"] == f"{BASE_URL}/events/"
-    assert captured["params"]["location"] == "msk"
-    assert captured["params"]["categories"] == "concert"
+    assert "location" not in captured["params"]
+    assert "categories" not in captured["params"]
+    assert "location" not in captured["params"]
     assert captured["params"]["page"] == 2
     assert captured["params"]["page_size"] == 5

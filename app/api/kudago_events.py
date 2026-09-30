@@ -28,6 +28,7 @@ async def get_events(
         le=100,
     ),
 ):
+    """Проксирует запрос страницы событий в KudaGo."""
     try:
         return await kudago_service.get_events(
             city=city,
@@ -50,6 +51,7 @@ async def get_events(
 async def get_event(
     event_id: int,
 ):
+    """Проксирует запрос одного события в KudaGo."""
     try:
         return await kudago_service.get_event(
             event_id

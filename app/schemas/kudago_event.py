@@ -101,6 +101,7 @@ class KudaGoEventPayload(BaseModel):
     )
 
     place: KudaGoPlace | None = None
+    location: Any | None = None
 
     site_url: str | None = None
     participants: list[KudaGoParticipant] = Field(default_factory=list)
