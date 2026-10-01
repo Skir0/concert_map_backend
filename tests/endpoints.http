@@ -1,6 +1,6 @@
 @baseUrl = http://localhost:8000
-@city = msk
-@eventId = 13
+@eventId = 335
+@syncId = 441
 
 ### Root
 GET {{baseUrl}}/
@@ -18,16 +18,31 @@ Accept: application/json
 GET {{baseUrl}}/api/db/events/
 Accept: application/json
 
+### DB events: all upcoming events for three months
+GET {{baseUrl}}/api/db/events/upcoming?limit=1000
+Accept: application/json
+
+### DB events: filtered upcoming events
+GET {{baseUrl}}/api/db/events/upcoming?limit=1000
+Accept: application/json
+
+### DB events: filtered list
+GET {{baseUrl}}/api/db/events/?starts_from=2026-10-01T00:00:00Z&starts_to=2026-12-30T23:59:59Z&city=msk&place=arena&limit=100&offset=0
+Accept: application/json
+
 ### DB events: get by local DB event id
 GET {{baseUrl}}/api/db/events/{{eventId}}
 Accept: application/json
 
 
-### Sync: import concerts from KudaGo into local DB
+### Sync: import all concerts from all available cities into local DB
 POST {{baseUrl}}/api/sync/kudago
 Accept: application/json
 
-### Sync: small import smoke test
-POST {{baseUrl}}/api/sync/kudago?city={{city}}&page=1&page_size=1
+### Sync status
+GET {{baseUrl}}/api/sync/kudago/{{syncId}}
 Accept: application/json
 
+### Sync: import concerts for one city (optional compatibility mode)
+POST {{baseUrl}}/api/sync/kudago?city=msk
+Accept: application/json

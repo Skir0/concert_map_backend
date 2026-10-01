@@ -17,14 +17,42 @@ async def get_db():
         yield session
 
 
+@router.get("/upcoming", response_model=list[EventListItem])
+async def get_upcoming_events(
+    limit: int | None = Query(None, ge=1, le=10000),
+    city: str | None = Query(None, min_length=1, max_length=64),
+    starts_from: datetime | None = Query(None),
+    starts_to: datetime | None = Query(None),
+    title: str | None = Query(None, min_length=1, max_length=200),
+    artist: str | None = Query(None, min_length=1, max_length=200),
+    place: str | None = Query(None, min_length=1, max_length=200),
+    db: AsyncSession = Depends(get_db),
+):
+    """Отдаёт все доступные события на ближайшие три месяца."""
+    return await EventService(db).get_upcoming_events(
+        limit=limit,
+        city=city,
+        starts_from=starts_from,
+        starts_to=starts_to,
+        title=title,
+        artist=artist,
+        place=place,
+    )
+
+
 @router.get("/", response_model=list[EventListItem])
 async def get_events(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     starts_from: datetime | None = Query(None),
     starts_to: datetime | None = Query(None),
+    city: str | None = Query(None, min_length=1, max_length=64),
+    title: str | None = Query(None, min_length=1, max_length=200),
+    artist: str | None = Query(None, min_length=1, max_length=200),
+    place: str | None = Query(None, min_length=1, max_length=200),
     db: AsyncSession = Depends(get_db),
 ):
+    """Отдаёт события из локальной БД с фильтрами и пагинацией."""
     service = EventService(db)
 
     events = await service.get_events(
@@ -32,6 +60,10 @@ async def get_events(
         offset=offset,
         starts_from=starts_from,
         starts_to=starts_to,
+        city=city,
+        title=title,
+        artist=artist,
+        place=place,
     )
 
     return events
@@ -41,6 +73,7 @@ async def get_event(
     event_id: int,
     db: AsyncSession = Depends(get_db),
 ):
+    """Отдаёт одно событие из локальной БД."""
     service = EventService(db)
 
     event = await service.get_event(event_id)

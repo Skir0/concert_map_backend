@@ -10,6 +10,7 @@ class EventResponse(BaseModel):
     title: str
     starts_at: datetime
     place_name: str | None
+    city: str | None
     latitude: float | None
     longitude: float | None
     event_url: str | None

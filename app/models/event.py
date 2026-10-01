@@ -38,6 +38,8 @@ class Event(Base):
 
     place_name: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    city: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
+
     latitude: Mapped[float | None] = mapped_column(Double, nullable=True)
 
     longitude: Mapped[float | None] = mapped_column(Double, nullable=True)

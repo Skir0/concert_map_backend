@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="900" viewBox="0 0 1280 900" role="img" aria-labelledby="title desc">
+  <title id="title">Варианты использования веб-системы ConcertMap</title>
+  <desc id="desc">Пользователь просматривает, ищет и открывает события, отправляет запрос на добавление события и работает с группами. Администратор обрабатывает запросы и запускает синхронизацию с KudaGo API.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, sans-serif; fill: #263238; }
+      .actor { stroke: #263238; stroke-width: 2; fill: none; }
+      .boundary { fill: #f8f9fa; stroke: #bdc3c7; stroke-width: 2; stroke-dasharray: 7 5; }
+      .case { fill: #fff; stroke: #4f81bd; stroke-width: 2; }
+      .secondary { fill: #f0f3f5; stroke: #8496a5; stroke-width: 1.7; }
+      .admin-case { fill: #f4f0fa; stroke: #8064a2; stroke-width: 2; }
+      .edge { stroke: #555; stroke-width: 1.6; fill: none; }
+      .relation { stroke: #555; stroke-width: 1.6; stroke-dasharray: 7 5; fill: none; }
+      .title { font-size: 24px; font-weight: 700; }
+      .heading { font-size: 18px; font-weight: 700; }
+      .label { font-size: 15px; }
+      .small { font-size: 13px; fill: #52616b; }
+      .actor-label { font-size: 16px; text-anchor: middle; }
+    </style>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0 9 4.5 0 9z" fill="#555"/>
+    </marker>
+  </defs>
+
+  <text x="640" y="38" class="title" text-anchor="middle">Варианты использования ConcertMap</text>
+
+  <!-- Actors -->
+  <circle cx="105" cy="180" r="18" class="actor"/>
+  <path d="M105 198v55m-29-36h58m-29 36-25 33m25-33 25 33" class="actor"/>
+  <text x="105" y="310" class="actor-label">Пользователь</text>
+
+  <circle cx="105" cy="650" r="18" class="actor"/>
+  <path d="M105 668v55m-29-36h58m-29 36-25 33m25-33 25 33" class="actor"/>
+  <text x="105" y="780" class="actor-label">Администратор</text>
+
+  <rect x="1100" y="720" width="150" height="82" rx="9" fill="#fff" stroke="#667784" stroke-width="2"/>
+  <text x="1175" y="755" class="actor-label">KudaGo API</text>
+  <text x="1175" y="779" class="small" text-anchor="middle">&lt;&lt;System&gt;&gt;</text>
+
+  <!-- System boundary -->
+  <rect x="265" y="75" width="765" height="780" rx="12" class="boundary"/>
+  <text x="647" y="108" class="heading" text-anchor="middle">Веб-система ConcertMap</text>
+
+  <!-- Use cases -->
+  <ellipse cx="465" cy="165" rx="145" ry="42" class="case"/>
+  <text x="465" y="160" class="label" text-anchor="middle">Просматривать события</text>
+  <text x="465" y="180" class="small" text-anchor="middle">на карте / в каталоге</text>
+
+  <ellipse cx="815" cy="165" rx="135" ry="38" class="secondary"/>
+  <text x="815" y="170" class="label" text-anchor="middle">Применять фильтры</text>
+
+  <ellipse cx="465" cy="275" rx="145" ry="38" class="case"/>
+  <text x="465" y="280" class="label" text-anchor="middle">Искать события</text>
+
+  <ellipse cx="815" cy="275" rx="135" ry="42" class="secondary"/>
+  <text x="815" y="270" class="label" text-anchor="middle">Отправить запрос</text>
+  <text x="815" y="290" class="small" text-anchor="middle">на добавление события</text>
+
+  <ellipse cx="465" cy="385" rx="145" ry="42" class="case"/>
+  <text x="465" y="380" class="label" text-anchor="middle">Просматривать информацию</text>
+  <text x="465" y="400" class="small" text-anchor="middle">о событии</text>
+
+  <ellipse cx="465" cy="500" rx="145" ry="42" class="case"/>
+  <text x="465" y="495" class="label" text-anchor="middle">Создать / присоединиться</text>
+  <text x="465" y="515" class="small" text-anchor="middle">к группе</text>
+
+  <ellipse cx="815" cy="500" rx="135" ry="38" class="secondary"/>
+  <text x="815" y="505" class="label" text-anchor="middle">Заполнить анкету</text>
+
+  <ellipse cx="465" cy="625" rx="145" ry="42" class="admin-case"/>
+  <text x="465" y="620" class="label" text-anchor="middle">Обработать запрос</text>
+  <text x="465" y="640" class="small" text-anchor="middle">на добавление события</text>
+
+  <ellipse cx="815" cy="600" rx="135" ry="38" class="secondary"/>
+  <text x="815" y="595" class="label" text-anchor="middle">Одобрить / отклонить</text>
+  <text x="815" y="615" class="small" text-anchor="middle">запрос</text>
+
+  <ellipse cx="815" cy="700" rx="135" ry="38" class="secondary"/>
+  <text x="815" y="705" class="label" text-anchor="middle">Добавить событие в БД</text>
+
+  <ellipse cx="465" cy="770" rx="145" ry="42" class="admin-case"/>
+  <text x="465" y="765" class="label" text-anchor="middle">Запустить синхронизацию</text>
+  <text x="465" y="785" class="small" text-anchor="middle">с KudaGo API</text>
+
+  <!-- Actor associations -->
+  <path d="M134 199 320 165m-186 49 186 61m-186 65 186 45m-186 88 186 27" class="edge"/>
+  <path d="M134 683 320 625m-186 73 186 72" class="edge"/>
+  <path d="M610 770h490" class="edge"/>
+
+  <!-- Include / extend relationships -->
+  <path d="M610 165h70" class="relation" marker-end="url(#arrow)"/>
+  <text x="645" y="153" class="small" text-anchor="middle">&lt;&lt;include&gt;&gt;</text>
+
+  <path d="M680 275h-70" class="relation" marker-end="url(#arrow)"/>
+  <text x="645" y="263" class="small" text-anchor="middle">&lt;&lt;extend&gt;&gt;</text>
+
+  <path d="M610 500h70" class="relation" marker-end="url(#arrow)"/>
+  <text x="645" y="488" class="small" text-anchor="middle">&lt;&lt;include&gt;&gt;</text>
+
+  <path d="M610 615h55v-15h15m-15 15v85h15" class="relation" marker-end="url(#arrow)"/>
+  <text x="660" y="583" class="small" text-anchor="middle">&lt;&lt;include&gt;&gt;</text>
+  <text x="660" y="720" class="small" text-anchor="middle">&lt;&lt;include&gt;&gt;</text>
+
+  <text x="640" y="882" class="small" text-anchor="middle">Диаграмма вариантов использования ConcertMap</text>
+</svg>

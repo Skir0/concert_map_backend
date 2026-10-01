@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from typing import Any
 
 from pydantic import ValidationError
@@ -25,41 +26,18 @@ class EventSyncService:
     async def sync_events(
         self,
         events: list[dict[str, Any]],
+        starts_from: datetime,
+        starts_to: datetime,
+        city: str | None = None,
     ) -> dict[str, int]:
-
-        parsed_events: list[KudaGoEventPayload] = []
-        skipped_count = 0
-
-        for raw_event in events:
-
-            try:
-                event = parse_kudago_event(
-                    raw_event
-                )
-
-                parsed_events.append(event)
-
-            except (
-                ValidationError,
-                ValueError,
-            ):
-                skipped_count += 1
-                continue
-
-        existing_events: dict[int, Event] = {}
-        if parsed_events:
-            result = await self.session.execute(
-                select(Event).where(
-                    Event.kudago_id.in_([event.id for event in parsed_events])
-                )
-            )
-            existing_events = {
-                event.kudago_id: event
-                for event in result.scalars().all()
-            }
-
-        for event_data in parsed_events:
-            self._apply_event(existing_events.get(event_data.id), event_data)
+        """Валидирует batch, применяет изменения и фиксирует транзакцию."""
+        parsed_events, skipped_count = self._parse_events(
+            events,
+            starts_from,
+            starts_to,
+        )
+        existing_events = await self._load_existing(parsed_events)
+        counters = self._apply_events(parsed_events, existing_events, city)
 
         await self.session.commit()
 
@@ -72,20 +50,74 @@ class EventSyncService:
         return {
             "synced": len(parsed_events),
             "skipped": skipped_count,
+            **counters,
         }
 
-    async def _sync_event(
-            self,
-            event_data: KudaGoEventPayload,
-    ) -> Event:
-        event = await self._get_event_by_kudago_id(event_data.id)
-        return self._apply_event(event, event_data)
+    @staticmethod
+    def _parse_events(
+        events: list[dict[str, Any]],
+        starts_from: datetime,
+        starts_to: datetime,
+    ) -> tuple[list[KudaGoEventPayload], int]:
+        """Оставляет уникальные и подходящие по дате события."""
+        parsed_by_id: dict[int, KudaGoEventPayload] = {}
+        skipped_count = 0
+        for raw_event in events:
+            try:
+                event = parse_kudago_event(raw_event)
+            except (ValidationError, ValueError):
+                skipped_count += 1
+                continue
+            if starts_from <= event.get_start_datetime() <= starts_to:
+                parsed_by_id[event.id] = event
+            else:
+                skipped_count += 1
+        return list(parsed_by_id.values()), skipped_count
+
+    async def _load_existing(
+        self,
+        events: list[KudaGoEventPayload],
+    ) -> dict[int, Event]:
+        """Загружает существующие записи одним SQL-запросом."""
+        if not events:
+            return {}
+        result = await self.session.execute(
+            select(Event).where(
+                Event.kudago_id.in_([event.id for event in events])
+            )
+        )
+        return {
+            event.kudago_id: event
+            for event in result.scalars().all()
+        }
+
+    def _apply_events(
+        self,
+        events: list[KudaGoEventPayload],
+        existing_events: dict[int, Event],
+        city: str | None,
+    ) -> dict[str, int]:
+        """Разделяет события на новые, изменённые и неизменённые."""
+        counters = {"inserted": 0, "updated": 0, "unchanged": 0}
+        for event_data in events:
+            existing = existing_events.get(event_data.id)
+            if existing is None:
+                counters["inserted"] += 1
+                self._apply_event(None, event_data, city)
+            elif self._has_changes(existing, event_data, city):
+                counters["updated"] += 1
+                self._apply_event(existing, event_data, city)
+            else:
+                counters["unchanged"] += 1
+        return counters
 
     def _apply_event(
         self,
         event: Event | None,
         event_data: KudaGoEventPayload,
+        city: str | None = None,
     ) -> Event:
+        """Переносит нормализованные данные payload в ORM-модель."""
         if event is None:
             event = Event(kudago_id=event_data.id)
             self.session.add(event)
@@ -96,41 +128,53 @@ class EventSyncService:
             event_data.get_start_datetime()
         )
 
-        if event_data.place is None:
-            event.place_name = None
-            event.latitude = None
-            event.longitude = None
-        else:
-            event.place_name = event_data.place.title.strip() or None
-            event.latitude = (
-                event_data.place.coords.lat
-                if event_data.place.coords
-                else None
-            )
-            event.longitude = (
-                event_data.place.coords.lon
-                if event_data.place.coords
-                else None
-            )
+        (
+            event.place_name,
+            event.latitude,
+            event.longitude,
+        ) = self._get_place_values(event_data)
 
         event.event_url = (
             event_data.site_url
         )
+        event.city = city or self._get_event_city(event_data)
 
         return event
 
-    async def _get_event_by_kudago_id(
+    def _has_changes(
         self,
-        external_id: int,
-    ) -> Event | None:
-
-        result = await self.session.execute(
-            select(Event).where(
-                Event.kudago_id == external_id
+        event: Event,
+        event_data: KudaGoEventPayload,
+        city: str | None,
+    ) -> bool:
+        """Проверяет, отличается ли payload от записи в БД."""
+        place_name, latitude, longitude = self._get_place_values(event_data)
+        return any(
+            (
+                event.title != event_data.title,
+                event.artist_name != self._get_artist_name(event_data),
+                event.starts_at != event_data.get_start_datetime(),
+                event.place_name != place_name,
+                event.latitude != latitude,
+                event.longitude != longitude,
+                event.event_url != event_data.site_url,
+                event.city != city and city is not None,
+                city is None
+                and event.city != self._get_event_city(event_data),
             )
         )
 
-        return result.scalar_one_or_none()
+    @staticmethod
+    def _get_place_values(
+        event_data: KudaGoEventPayload,
+    ) -> tuple[str | None, float | None, float | None]:
+        if event_data.place is None:
+            return None, None, None
+        return (
+            event_data.place.title.strip() or None,
+            event_data.place.coords.lat if event_data.place.coords else None,
+            event_data.place.coords.lon if event_data.place.coords else None,
+        )
 
     @staticmethod
     def _get_artist_name(
@@ -140,4 +184,19 @@ class EventSyncService:
             artist_name = participant.agent.title.strip()
             if artist_name:
                 return artist_name
+        return None
+
+    @staticmethod
+    def _get_event_city(
+        event_data: KudaGoEventPayload,
+    ) -> str | None:
+        """Извлекает город из расширенного payload, если он передан."""
+        location = getattr(event_data, "location", None)
+        if isinstance(location, str):
+            return location.strip() or None
+        if isinstance(location, dict):
+            for key in ("name", "slug", "title"):
+                value = location.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
         return None

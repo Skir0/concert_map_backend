@@ -1,6 +1,8 @@
 import asyncio
 from datetime import datetime, timezone
+import calendar
 import logging
+from time import monotonic
 from typing import Any
 
 import httpx
@@ -10,93 +12,184 @@ BASE_URL = "https://kudago.com/public-api/v1.4"
 TIMEOUT = httpx.Timeout(15, connect=5)
 logger = logging.getLogger(__name__)
 
-EVENT_FIELDS = "id,title,dates,place,site_url,participants"
+EVENT_FIELDS = "id,title,dates,place,site_url,participants,location"
 
 
 class KudaGoService:
 
-    async def get_events(
-        self,
-        city: str = "msk",
-        page: int = 1,
-        page_size: int = 20,
-    ) -> list[dict[str, Any]]:
+    @staticmethod
+    def sync_window(now: datetime | None = None) -> tuple[datetime, datetime]:
+        """Формирует окно синхронизации на текущий момент и три месяца вперёд."""
+        start = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        month = start.month + 3
+        year = start.year + (month - 1) // 12
+        month = (month - 1) % 12 + 1
+        day = min(start.day, calendar.monthrange(year, month)[1])
+        end = start.replace(year=year, month=month, day=day)
+        return start, end
 
-        params = {
+    @staticmethod
+    def _event_params(
+        city: str | None,
+        page: int,
+        page_size: int,
+        start: datetime,
+        end: datetime,
+    ) -> dict[str, Any]:
+        """Собирает единые параметры запроса к KudaGo."""
+        params: dict[str, Any] = {
             "lang": "ru",
-            "location": city or "msk",
-            "categories": "concert",
-            "actual_since": datetime.now(timezone.utc).isoformat(),
-
-            # Получаем только необходимые поля
+            "actual_since": start.isoformat(),
+            "actual_until": end.isoformat(),
             "fields": EVENT_FIELDS,
-
-            # Критически важно:
-            # раскрываем place, dates и participants
             "expand": "place,dates,participants",
-
             "page": page,
             "page_size": page_size,
         }
+        if city:
+            params["location"] = city
+        return params
+
+    async def get_events(
+        self,
+        city: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> list[dict[str, Any]]:
+        """Возвращает одну страницу событий для публичного API."""
+        start, end = self.sync_window()
 
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            response = await self._get_with_retries(
+            return await self._fetch_page(
                 client,
-                f"{BASE_URL}/events/",
-                params=params,
+                city,
+                page,
+                page_size,
+                start,
+                end,
             )
-
-            response.raise_for_status()
-
-            data = response.json()
-
-        results = data.get("results", [])
-
-        return results if isinstance(results, list) else []
 
     async def get_all_events(
         self,
-        city: str = "msk",
+        city: str | None = None,
         page_size: int = 100,
         start_page: int = 1,
         max_pages: int | None = None,
+        sync_id: int | None = None,
     ) -> list[dict[str, Any]]:
+        """Загружает все страницы и сразу пишет прогресс в лог."""
         events: list[dict[str, Any]] = []
         page = start_page
+        start, end = self.sync_window()
 
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             while max_pages is None or page < start_page + max_pages:
-                params = {
-                    "lang": "ru",
-                    "location": city or "msk",
-                    "categories": "concert",
-                    "actual_since": datetime.now(timezone.utc).isoformat(),
-                    "fields": EVENT_FIELDS,
-                    "expand": "place,dates,participants",
-                    "page": page,
-                    "page_size": page_size,
-                }
-                response = await self._get_with_retries(
-                    client, f"{BASE_URL}/events/", params
+                page_started = monotonic()
+                results = await self._fetch_page(
+                    client,
+                    city,
+                    page,
+                    page_size,
+                    start,
+                    end,
                 )
-                response.raise_for_status()
-                data = response.json()
-                results = data.get("results", [])
-                if not isinstance(results, list):
-                    raise ValueError("KudaGo returned invalid results")
 
                 events.extend(results)
+                self._log_page(
+                    sync_id,
+                    city,
+                    page,
+                    results,
+                    len(events),
+                    monotonic() - page_started,
+                )
                 if len(results) < page_size:
+                    self._log_download_completed(
+                        sync_id,
+                        city,
+                        page - start_page + 1,
+                        len(events),
+                    )
                     break
                 page += 1
 
         return events
 
+    async def _fetch_page(
+        self,
+        client: httpx.AsyncClient,
+        city: str | None,
+        page: int,
+        page_size: int,
+        start: datetime,
+        end: datetime,
+    ) -> list[dict[str, Any]]:
+        """Запрашивает страницу и проверяет формат ответа KudaGo."""
+        params = self._event_params(city, page, page_size, start, end)
+        response = await self._get_with_retries(
+            client, f"{BASE_URL}/events/", params
+        )
+        response.raise_for_status()
+        data = response.json()
+        results = data.get("results", [])
+        if not isinstance(results, list):
+            raise ValueError("KudaGo returned invalid results")
+        return results
+
+    @staticmethod
+    def _log_page(
+        sync_id: int | None,
+        city: str | None,
+        page: int,
+        events: list[dict[str, Any]],
+        total: int,
+        duration: float,
+    ) -> None:
+        """Логирует страницу и полученные события."""
+        logger.info(
+            "KudaGo events received: sync_id=%s scope=%s page=%s "
+            "count=%s total=%s duration=%.3fs",
+            sync_id,
+            city or "all",
+            page,
+            len(events),
+            total,
+            duration,
+        )
+        for index, event in enumerate(events, start=1):
+            logger.debug(
+                "KudaGo event received: sync_id=%s scope=%s page=%s "
+                "item=%s id=%s title=%r",
+                sync_id,
+                city or "all",
+                page,
+                index,
+                event.get("id"),
+                event.get("title"),
+            )
+
+    @staticmethod
+    def _log_download_completed(
+        sync_id: int | None,
+        city: str | None,
+        pages: int,
+        total: int,
+    ) -> None:
+        """Логирует завершение загрузки всех страниц."""
+        logger.info(
+            "KudaGo events download completed: sync_id=%s scope=%s "
+            "pages=%s total=%s",
+            sync_id,
+            city or "all",
+            pages,
+            total,
+        )
+
     async def get_event(
         self,
         event_id: int,
     ) -> dict[str, Any]:
-
+        """Возвращает одно событие по внешнему идентификатору."""
         params = {
             "lang": "ru",
             "fields": EVENT_FIELDS,
@@ -121,7 +214,7 @@ class KudaGoService:
         params: dict[str, Any],
         attempts: int = 3,
     ) -> httpx.Response:
-
+        """Повторяет временные сетевые ошибки с короткой задержкой."""
         last_response: httpx.Response | None = None
         last_error: httpx.RequestError | None = None
 
