@@ -7,22 +7,9 @@ NonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_len
 DatabaseId = Annotated[int, Field(gt=0, le=2147483647)]
 
 
-class UserInput(BaseModel):
+class CreateGroupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: int = Field(gt=0, le=9223372036854775807)
-    nickname: NonEmptyString
-    telegram_url: NonEmptyString | None = None
-    city: NonEmptyString | None = None
-
-
-class JoinGroupRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    user: UserInput
-
-
-class CreateGroupRequest(JoinGroupRequest):
     event_id: DatabaseId
     departure_city: NonEmptyString | None = None
     shared_accommodation: bool = False

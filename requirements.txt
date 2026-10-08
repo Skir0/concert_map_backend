@@ -9,6 +9,9 @@ alembic
 
 pydantic
 pydantic-settings
+email-validator
+PyJWT
+pwdlib[argon2]
 
 pytest
 pytest-asyncio

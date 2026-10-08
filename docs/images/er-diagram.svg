@@ -27,14 +27,16 @@
   <text x="410" y="276">event_url: text, nullable</text>
 
   <!-- users -->
-  <rect x="35" y="390" width="270" height="160" rx="5" class="box"/>
+  <rect x="35" y="390" width="270" height="210" rx="5" class="box"/>
   <path d="M35 430h270" stroke="#475569" stroke-width="2"/>
   <path d="M35 390h270v40H35z" class="head"/>
   <text x="170" y="416" class="tbl" text-anchor="middle">users</text>
-  <text x="55" y="456">PK  id: bigint</text>
-  <text x="55" y="481">nickname: text</text>
-  <text x="55" y="506">telegram_url: text, nullable</text>
+  <text x="55" y="456">PK  id: integer</text>
+  <text x="55" y="481">name: text</text>
+  <text x="55" y="506">age: integer, nullable</text>
   <text x="55" y="531">city: text, nullable</text>
+  <text x="55" y="556">UQ  email: text, nullable</text>
+  <text x="55" y="581">password_hash: text, nullable</text>
 
   <!-- groups -->
   <rect x="390" y="390" width="330" height="210" rx="5" class="box"/>
@@ -76,7 +78,7 @@
   <text x="565" y="340" class="rel">1 : 0..N</text>
   <path d="M620 290v65h307v35" class="line"/>
   <text x="810" y="340" class="rel">1 : 0..N</text>
-  <path d="M170 550v75h757v-75" class="line"/>
+  <path d="M170 600v25h757v-75" class="line"/>
   <text x="520" y="617" class="rel">1 : 0..N</text>
   <path d="M720 510h70" class="line"/>
   <text x="737" y="500" class="rel">0..1 : 0..N</text>

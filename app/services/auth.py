@@ -1,0 +1,53 @@
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from pwdlib import PasswordHash
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from app.core.config import settings
+from app.models.user import User
+from app.schemas.auth import RegisterRequest
+
+
+COOKIE_NAME = "users_access_token"
+JWT_ALGORITHM = "HS256"
+password_hasher = PasswordHash.recommended()
+# Keep password verification work comparable for unknown and known emails.
+DUMMY_PASSWORD_HASH = password_hasher.hash("not-a-user-password")
+
+
+def create_access_token(user_id: int) -> str:
+    now = datetime.now(timezone.utc)
+    return jwt.encode(
+        {
+            "sub": str(user_id),
+            "iat": now,
+            "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
+        },
+        settings.jwt_secret_key.get_secret_value(),
+        algorithm=JWT_ALGORITHM,
+    )
+
+
+async def register_user(db: AsyncSession, data: RegisterRequest) -> User | None:
+    password_hash = await run_in_threadpool(password_hasher.hash, data.password)
+    user = await db.scalar(
+        insert(User)
+        .values(**data.model_dump(exclude={"password"}), password_hash=password_hash)
+        .on_conflict_do_nothing(constraint="uq_users_email")
+        .returning(User)
+    )
+    await db.commit()
+    return user
+
+
+async def authenticate_user(db: AsyncSession, email: str, password: str) -> User | None:
+    user = await db.scalar(select(User).where(User.email == email))
+    stored_hash = user.password_hash if user and user.password_hash else DUMMY_PASSWORD_HASH
+    valid = await run_in_threadpool(password_hasher.verify, password, stored_hash)
+    if not valid or user is None or not user.password_hash:
+        return None
+    return user
