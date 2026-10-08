@@ -55,20 +55,52 @@ Accept: application/json
 GET {{baseUrl}}/api/kudago/events/{{eventId}}
 Accept: application/json
 
+### Frontend events: ALL valid events in one request (human-readable dates)
+GET {{baseUrl}}/api/events
+Accept: application/json
+
+### Frontend events: paginated list (count = total matched)
+GET {{baseUrl}}/api/events?limit=10&offset=0
+Accept: application/json
+
+### Frontend events: filter by city
+GET {{baseUrl}}/api/events?city=msk
+Accept: application/json
+
+### Frontend events: filter by date range (event start date must be inside)
+GET {{baseUrl}}/api/events?date_from=2026-10-01&date_to=31.12.2026
+Accept: application/json
+
+### Frontend events: combine city and date range filters
+GET {{baseUrl}}/api/events?city=msk&date_from=2026-10-01%2000:00&date_to=2026-12-31%2023:59
+Accept: application/json
+
+### Frontend events: invalid date format (422)
+GET {{baseUrl}}/api/events?date_from=not-a-date
+Accept: application/json
+
+### Frontend events: cities with event counts (for filters)
+GET {{baseUrl}}/api/events/cities
+Accept: application/json
+
+### Frontend events: upcoming within 3 months (human-readable dates)
+GET {{baseUrl}}/api/events/upcoming
+Accept: application/json
+
+### Frontend events: upcoming, paginated by city
+GET {{baseUrl}}/api/events/upcoming?city=msk&limit=20&offset=0
+Accept: application/json
+
+### Frontend events: single valid event by local id (human-readable date)
+GET {{baseUrl}}/api/events/{{eventId}}
+Accept: application/json
+
 ### DB events: list from local DB
 GET {{baseUrl}}/api/db/events/
 Accept: application/json
 
-### DB events: all upcoming events for three months
-GET {{baseUrl}}/api/db/events/upcoming?limit=1000
-Accept: application/json
-
-### DB events: filtered upcoming events
-GET {{baseUrl}}/api/db/events/upcoming?limit=1000
-Accept: application/json
-
 ### DB events: filtered list
-GET {{baseUrl}}/api/db/events/?starts_from=2026-10-01T00:00:00Z&starts_to=2026-12-30T23:59:59Z&city=msk&place=arena&limit=100&offset=0
+GET {{baseUrl}}/api/db/events/?starts_from=2026-10-01T00:00:00Z&starts_to=2026-12-30T23:59:59Z&city=msk&limit=100&offset=0
 Accept: application/json
 
 ### DB events: get by local DB event id
@@ -76,14 +108,14 @@ GET {{baseUrl}}/api/db/events/{{eventId}}
 Accept: application/json
 
 
-### Sync: import all concerts from all available cities into local DB
+### Sync: DETERMINISTIC - imports ALL events, returns final result when finished
 POST {{baseUrl}}/api/sync/kudago
 Accept: application/json
 
-### Sync status
-GET {{baseUrl}}/api/sync/kudago/{{syncId}}
+### Sync: DETERMINISTIC - imports events for one city, returns final result when finished
+POST {{baseUrl}}/api/sync/kudago/msk
 Accept: application/json
 
-### Sync: import concerts for one city (optional compatibility mode)
-POST {{baseUrl}}/api/sync/kudago?city=msk
+### Sync status by id (run history)
+GET {{baseUrl}}/api/sync/kudago/{{syncId}}
 Accept: application/json

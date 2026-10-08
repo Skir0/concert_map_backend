@@ -1,13 +1,10 @@
 from calendar import monthrange
 from datetime import datetime, timezone
-import logging
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
-
-logger = logging.getLogger(__name__)
 
 
 class EventService:
@@ -46,9 +43,7 @@ class EventService:
 
         result = await self.db.execute(query)
 
-        events = result.scalars().unique().all()
-        logger.info("Loaded %s events from database (offset=%s, limit=%s)", len(events), offset, limit)
-        return events
+        return result.scalars().unique().all()
 
     async def get_upcoming_events(
         self,
@@ -87,12 +82,7 @@ class EventService:
 
         result = await self.db.execute(query)
 
-        event = result.scalar_one_or_none()
-        if event is None:
-            logger.info("Event %s not found in database", event_id)
-        else:
-            logger.info("Loaded event %s from database", event_id)
-        return event
+        return result.scalar_one_or_none()
 
 
 def _add_three_months(value: datetime) -> datetime:
