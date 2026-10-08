@@ -1,6 +1,47 @@
 @baseUrl = http://localhost:8000
 @eventId = 335
 @syncId = 441
+@groupId = 1
+
+### Register (all five fields are required)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Никита",
+  "age": 25,
+  "city": "Минск",
+  "email": "nikita@example.com",
+  "password": "example-password"
+}
+
+### Login (the HTTP client must retain the Set-Cookie response)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "nikita@example.com",
+  "password": "example-password"
+}
+
+### Current user (cookie from login)
+GET {{baseUrl}}/api/auth/me
+
+### Create a group (cookie from login; no user ID in the body)
+POST {{baseUrl}}/api/db/groups/
+Content-Type: application/json
+
+{
+  "event_id": {{eventId}},
+  "departure_city": "Минск",
+  "max_people_count": 5
+}
+
+### Join a group (cookie from login)
+POST {{baseUrl}}/api/db/groups/{{groupId}}/applications
+
+### Logout
+POST {{baseUrl}}/api/auth/logout
 
 ### Root
 GET {{baseUrl}}/

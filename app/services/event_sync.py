@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
@@ -11,6 +12,8 @@ from app.schemas.kudago_event import (
     KudaGoEventPayload,
     parse_kudago_event,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class EventSyncService:
@@ -38,6 +41,12 @@ class EventSyncService:
         counters = self._apply_events(parsed_events, existing_events, city)
 
         await self.session.commit()
+
+        logger.info(
+            "Event sync saved to database: synced=%s, skipped=%s",
+            len(parsed_events),
+            skipped_count,
+        )
 
         return {
             "synced": len(parsed_events),

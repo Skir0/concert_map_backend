@@ -1,0 +1,202 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Page-1" id="ohBZiPHhWDHGZmv0qrNC">
+    <mxGraphModel dx="2904" dy="1182" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <UserObject label="" mermaidData="{&#xa;  &quot;data&quot;: &quot;flowchart LR\n  user[\&quot;Пользователь\&quot;]\n  admin[\&quot;Администратор\&quot;]\n  kudago[\&quot;KudaGo API&lt;br/&gt;&amp;lt;&amp;lt;System&amp;gt;&amp;gt;\&quot;]\n\n  subgraph system[\&quot;Веб-система ConcertMap\&quot;]\n    view([\&quot;Просматривать события&lt;br/&gt;на карте / в каталоге\&quot;])\n    filter([\&quot;Применять фильтры\&quot;])\n    search([\&quot;Искать события\&quot;])\n    request([\&quot;Отправить запрос&lt;br/&gt;на добавление события\&quot;])\n    details([\&quot;Просматривать информацию&lt;br/&gt;о событии\&quot;])\n    group([\&quot;Создать / присоединиться&lt;br/&gt;к группе\&quot;])\n    form([\&quot;Заполнить анкету\&quot;])\n    process([\&quot;Обработать запрос&lt;br/&gt;на добавление события\&quot;])\n    approve([\&quot;Одобрить / отклонить&lt;br/&gt;запрос\&quot;])\n    database([\&quot;Добавить событие в БД\&quot;])\n    sync([\&quot;Запустить синхронизацию&lt;br/&gt;с KudaGo API\&quot;])\n  end\n\n  user --- view\n  user --- search\n  user --- details\n  user --- group\n\n  admin --- process\n  admin --- sync\n  sync --- kudago\n\n  view -.-&gt;|\&quot;&lt;&lt;include&gt;&gt;\&quot;| filter\n  request -.-&gt;|\&quot;&lt;&lt;extend&gt;&gt;\&quot;| search\n  group -.-&gt;|\&quot;&lt;&lt;include&gt;&gt;\&quot;| form\n  process -.-&gt;|\&quot;&lt;&lt;include&gt;&gt;\&quot;| approve\n  process -.-&gt;|\&quot;&lt;&lt;include&gt;&gt;\&quot;| database\n\n\n  class user userActor\n  class admin adminActor\n  class kudago external\n  class view,search,details,group primary\n  class filter,request,form,approve,database secondary\n  class process,sync adminCase\n\n  style system fill:#F8F9FA,stroke:#BDC3C7,stroke-width:2px,stroke-dasharray:5 4\n  linkStyle default stroke:#555,stroke-width:1px&quot;,&#xa;  &quot;config&quot;: null&#xa;}" id="KVP08WloqDYtS-j57Cc5-1">
+          <mxCell connectable="0" parent="1" style="group;transparentBounds=1;editIcon=1;lockedGroup=0;groupPadding=10;" vertex="1">
+            <mxGeometry as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Веб-система ConcertMap" mermaidId="n:system" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;verticalAlign=top;fillColor=#F8F9FA;strokeColor=#BDC3C7;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 4;fixDash=1;" mermaidBaseValue="Веб-система ConcertMap" id="KVP08WloqDYtS-j57Cc5-2">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-1" style="html=1;whiteSpace=wrap;strokeWidth=2;verticalAlign=top;fillColor=#F8F9FA;strokeColor=#BDC3C7;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;dashed=1;dashPattern=5 4;fixDash=1;" vertex="1">
+            <mxGeometry height="728" width="641" x="170" y="120" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Просматривать события&#xa;на карте / в каталоге" mermaidId="n:view" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Просматривать события&#xa;на карте / в каталоге" id="KVP08WloqDYtS-j57Cc5-3">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="53" width="202" x="53" y="45" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Применять фильтры" mermaidId="n:filter" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Применять фильтры" id="KVP08WloqDYtS-j57Cc5-4">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="39" width="175" x="420" y="52" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Искать события" mermaidId="n:search" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Искать события" id="KVP08WloqDYtS-j57Cc5-5">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="39" width="140" x="437" y="210" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Отправить запрос&#xa;на добавление события" mermaidId="n:request" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Отправить запрос&#xa;на добавление события" id="KVP08WloqDYtS-j57Cc5-6">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="53" width="200" x="54" y="285" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Просматривать информацию&#xa;о событии" mermaidId="n:details" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Просматривать информацию&#xa;о событии" id="KVP08WloqDYtS-j57Cc5-7">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="53" width="237" x="35" y="182" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Создать / присоединиться&#xa;к группе" mermaidId="n:group" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Создать / присоединиться&#xa;к группе" id="KVP08WloqDYtS-j57Cc5-8">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="53" width="220" x="44" y="388" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Заполнить анкету" mermaidId="n:form" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Заполнить анкету" id="KVP08WloqDYtS-j57Cc5-9">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="39" width="155" x="429.5" y="320" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Обработать запрос&#xa;на добавление события" mermaidId="n:process" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Обработать запрос&#xa;на добавление события" id="KVP08WloqDYtS-j57Cc5-10">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="53" width="200" x="54" y="535" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Одобрить / отклонить&#xa;запрос" mermaidId="n:approve" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Одобрить / отклонить&#xa;запрос" id="KVP08WloqDYtS-j57Cc5-11">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="53" width="188" x="408" y="420" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Добавить событие в БД" mermaidId="n:database" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Добавить событие в БД" id="KVP08WloqDYtS-j57Cc5-12">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="39" width="198" x="403" y="530" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Запустить синхронизацию&#xa;с KudaGo API" mermaidId="n:sync" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Запустить синхронизацию&#xa;с KudaGo API" id="KVP08WloqDYtS-j57Cc5-13">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="53" width="217" x="45" y="650" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;&lt;include&gt;&gt;" mermaidId="e:view-&gt;filter#0" mermaidBaseStyle="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.51;entryX=0;entryY=0.51;" mermaidBaseValue="&lt;&lt;include&gt;&gt;" id="KVP08WloqDYtS-j57Cc5-14">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-2" source="KVP08WloqDYtS-j57Cc5-3" style="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.51;entryX=0;entryY=0.51;rounded=0;" target="KVP08WloqDYtS-j57Cc5-4">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points" />
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;&lt;extend&gt;&gt;" mermaidId="e:request-&gt;search#0" mermaidBaseStyle="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.21;entryY=1;" mermaidBaseValue="&lt;&lt;extend&gt;&gt;" id="KVP08WloqDYtS-j57Cc5-15">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-2" source="KVP08WloqDYtS-j57Cc5-6" style="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.21;entryY=1;rounded=0;" target="KVP08WloqDYtS-j57Cc5-5">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="340" y="311" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;&lt;include&gt;&gt;" mermaidId="e:group-&gt;form#0" mermaidBaseStyle="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0;entryY=0.49;" mermaidBaseValue="&lt;&lt;include&gt;&gt;" id="KVP08WloqDYtS-j57Cc5-16">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-2" source="KVP08WloqDYtS-j57Cc5-8" style="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0;entryY=0.49;rounded=0;" target="KVP08WloqDYtS-j57Cc5-9">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points" />
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;&lt;include&gt;&gt;" mermaidId="e:process-&gt;approve#0" mermaidBaseStyle="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.02;entryX=0;entryY=0.51;" mermaidBaseValue="&lt;&lt;include&gt;&gt;" id="KVP08WloqDYtS-j57Cc5-17">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-2" source="KVP08WloqDYtS-j57Cc5-10" style="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.02;entryX=0;entryY=0.51;rounded=0;" target="KVP08WloqDYtS-j57Cc5-11">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="340" y="514" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;&lt;include&gt;&gt;" mermaidId="e:process-&gt;database#0" mermaidBaseStyle="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.98;entryX=0;entryY=0.51;" mermaidBaseValue="&lt;&lt;include&gt;&gt;" id="KVP08WloqDYtS-j57Cc5-18">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-2" source="KVP08WloqDYtS-j57Cc5-10" style="curved=1;dashed=1;dashPattern=2 3;fixDash=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#555;strokeWidth=1;html=1;fontSize=16;labelBackgroundColor=light-dark(#E8E8E88D,#2a2a2a8D);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.98;entryX=0;entryY=0.51;rounded=0;" target="KVP08WloqDYtS-j57Cc5-12">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="340" y="610" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="KudaGo API&#xa;&amp;lt;&amp;lt;System&amp;gt;&amp;gt;" mermaidId="n:kudago" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="KudaGo API&#xa;&amp;lt;&amp;lt;System&amp;gt;&amp;gt;" id="KVP08WloqDYtS-j57Cc5-21">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-2" style="html=1;whiteSpace=wrap;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="73" width="144" x="497" y="655" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:sync-&gt;kudago#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=1;exitY=0.49;entryX=0.18;entryY=0;" mermaidBaseValue="" id="KVP08WloqDYtS-j57Cc5-28">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-2" source="KVP08WloqDYtS-j57Cc5-13" style="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=1;exitY=0.49;entryX=0.18;entryY=0;rounded=0;" target="KVP08WloqDYtS-j57Cc5-21">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="352" y="683" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="Пользователь" mermaidId="n:user" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Пользователь" id="KVP08WloqDYtS-j57Cc5-19">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-1" style="html=1;whiteSpace=wrap;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="54" width="161" x="30" y="240" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Администратор" mermaidId="n:admin" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Администратор" id="KVP08WloqDYtS-j57Cc5-20">
+          <mxCell parent="KVP08WloqDYtS-j57Cc5-1" style="html=1;whiteSpace=wrap;strokeWidth=1;fillColor=light-dark(#ECECFF,#1f2020);strokeColor=light-dark(#9370DB,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="54" width="174" x="-2" y="713" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:user-&gt;view#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=0.68;exitY=0;entryX=0;entryY=0.51;" mermaidBaseValue="" id="KVP08WloqDYtS-j57Cc5-22">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-1" source="KVP08WloqDYtS-j57Cc5-19" style="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=0.68;exitY=0;entryX=0;entryY=0.51;rounded=0;" target="KVP08WloqDYtS-j57Cc5-3">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="197" y="199" />
+                <mxPoint x="222" y="199" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:user-&gt;search#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=1;exitY=0.07;entryX=0.21;entryY=0;" mermaidBaseValue="" id="KVP08WloqDYtS-j57Cc5-23">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-1" source="KVP08WloqDYtS-j57Cc5-19" style="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=1;exitY=0.07;entryX=0.21;entryY=0;rounded=0;" target="KVP08WloqDYtS-j57Cc5-5">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="197" y="274" />
+                <mxPoint x="222" y="274" />
+                <mxPoint x="366" y="274" />
+                <mxPoint x="552" y="274" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:user-&gt;details#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=1;exitY=0.91;entryX=0;entryY=0.49;" mermaidBaseValue="" id="KVP08WloqDYtS-j57Cc5-24">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-1" source="KVP08WloqDYtS-j57Cc5-19" style="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=1;exitY=0.91;entryX=0;entryY=0.49;rounded=0;" target="KVP08WloqDYtS-j57Cc5-7">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="197" y="335" />
+                <mxPoint x="222" y="335" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:user-&gt;group#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=0.58;exitY=1;entryX=0;entryY=0.49;" mermaidBaseValue="" id="KVP08WloqDYtS-j57Cc5-25">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-1" source="KVP08WloqDYtS-j57Cc5-19" style="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=0.58;exitY=1;entryX=0;entryY=0.49;rounded=0;" target="KVP08WloqDYtS-j57Cc5-8">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="197" y="541" />
+                <mxPoint x="222" y="541" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:admin-&gt;process#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=0.84;exitY=0;entryX=0;entryY=0.51;" mermaidBaseValue="" id="KVP08WloqDYtS-j57Cc5-26">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-1" source="KVP08WloqDYtS-j57Cc5-20" style="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=0.84;exitY=0;entryX=0;entryY=0.51;rounded=0;" target="KVP08WloqDYtS-j57Cc5-10">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="197" y="689" />
+                <mxPoint x="222" y="689" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:admin-&gt;sync#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=0.78;exitY=1;entryX=0;entryY=0.49;" mermaidBaseValue="" id="KVP08WloqDYtS-j57Cc5-27">
+          <mxCell edge="1" parent="KVP08WloqDYtS-j57Cc5-1" source="KVP08WloqDYtS-j57Cc5-20" style="curved=1;startArrow=none;endArrow=none;strokeColor=#555;strokeWidth=1;exitX=0.78;exitY=1;entryX=0;entryY=0.49;rounded=0;" target="KVP08WloqDYtS-j57Cc5-13">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="197" y="803" />
+                <mxPoint x="222" y="803" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

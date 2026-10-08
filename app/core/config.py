@@ -1,3 +1,4 @@
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -6,6 +7,9 @@ class Settings(BaseSettings):
     app_version: str = "1.0.0"
 
     database_url: str
+    jwt_secret_key: SecretStr = Field(min_length=32)
+    access_token_expire_minutes: int = Field(default=60, gt=0)
+    auth_cookie_secure: bool = True
 
     kudago_proxy_url: str | None = None
 
