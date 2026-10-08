@@ -1,5 +1,66 @@
+from datetime import datetime, timezone
 import os
+from uuid import uuid4
 
+import httpx
+import pytest
+import pytest_asyncio
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 # Import the application without requiring production database configuration.
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://localhost/concerts")
+os.environ.setdefault("JWT_SECRET_KEY", "test-only-jwt-secret-not-for-production-1234567890")
+os.environ["AUTH_COOKIE_SECURE"] = "true"
+
+from app.db.database import Base, get_db
+from app.main import app
+from app.models import Event
+
+
+@pytest_asyncio.fixture
+async def database_client():
+    url = os.getenv("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Set TEST_DATABASE_URL to a PostgreSQL test database")
+    schema = "test_api_" + uuid4().hex
+    admin = create_async_engine(url)
+    async with admin.begin() as connection:
+        await connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+    engine = create_async_engine(url, connect_args={"server_settings": {"search_path": schema}})
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions.begin() as session:
+            session.add_all([
+                Event(id=i, kudago_id=100+i, title=f"Concert {i}", starts_at=datetime.now(timezone.utc))
+                for i in (1, 2)
+            ])
+
+        async def override_db():
+            async with sessions() as session:
+                yield session
+
+        app.dependency_overrides[get_db] = override_db
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://test") as client:
+            yield client, sessions
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        await engine.dispose()
+        async with admin.begin() as connection:
+            await connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+        await admin.dispose()
+
+
+@pytest_asyncio.fixture
+async def registered_database_client(database_client):
+    client, sessions = database_client
+    for user_id in (1, 2, 3):
+        response = await client.post("/api/auth/register", json={
+            "name": f"user{user_id}", "age": 25, "city": "Минск",
+            "email": f"user{user_id}@example.com", "password": "test-password",
+        })
+        assert response.status_code == 201
+        assert response.json()["id"] == user_id
+    yield client, sessions
