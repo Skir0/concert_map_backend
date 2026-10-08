@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import logging
 
 import httpx
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import async_session
@@ -14,12 +15,46 @@ from app.services.kudago import KudaGoService
 logger = logging.getLogger(__name__)
 
 
+async def recover_stale_sync_runs() -> int:
+    """Помечает прерванные рестартом запуски как завершившиеся ошибкой."""
+    async with async_session() as session:
+        stale_runs = (
+            await session.execute(
+                select(SyncRun.id).where(
+                    SyncRun.status.in_(("queued", "running"))
+                )
+            )
+        ).scalars().all()
+
+        if not stale_runs:
+            logger.info("Sync recovery: no stale sync runs found")
+            return 0
+
+        await session.execute(
+            update(SyncRun)
+            .where(SyncRun.status.in_(("queued", "running")))
+            .values(
+                status="failed",
+                error="Interrupted by application restart",
+                finished_at=datetime.now(timezone.utc),
+            )
+        )
+        await session.commit()
+
+        logger.warning(
+            "Sync recovery: %s stale sync runs marked as failed: %s",
+            len(stale_runs),
+            list(stale_runs),
+        )
+        return len(stale_runs)
+
+
 async def run_kudago_sync(
     sync_id: int,
     city: str | None,
     page_size: int,
 ) -> None:
-    """Выполняет один фоновый запуск синхронизации."""
+    """Выполняет один запуск синхронизации до полного завершения."""
     async with async_session() as session:
         run = await session.get(SyncRun, sync_id)
         if run is None:
@@ -123,6 +158,8 @@ def _format_error(exc: Exception) -> str:
     if isinstance(exc, httpx.HTTPStatusError):
         status_code = exc.response.status_code
         body = exc.response.text[:500].strip()
+        if body.lstrip().startswith("<"):
+            body = ""
         return (
             f"{type(exc).__name__}: HTTP {status_code}"
             + (f" - {body}" if body else "")

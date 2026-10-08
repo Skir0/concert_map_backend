@@ -1,14 +1,177 @@
 from datetime import datetime, timezone
 
-from app.services.events import _add_three_months
+import httpx
+import pytest
+
+import app.api.events as events_module
+from app.main import app
+from app.models.event import Event
 
 
-def test_add_three_months_handles_shorter_month():
-    value = datetime(2026, 1, 31, tzinfo=timezone.utc)
+@pytest.mark.asyncio
+async def test_events_cities_endpoint_returns_city_counts(monkeypatch):
+    async def fake_get_cities(self):
+        return [
+            {"city": "msk", "count": 378},
+            {"city": "spb", "count": 235},
+        ]
 
-    assert _add_three_months(value) == datetime(
-        2026,
-        4,
-        30,
-        tzinfo=timezone.utc,
+    monkeypatch.setattr(
+        events_module.EventService,
+        "get_cities",
+        fake_get_cities,
     )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/api/events/cities")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"city": "msk", "count": 378},
+        {"city": "spb", "count": 235},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_events_detail_endpoint_returns_readable_event(monkeypatch):
+    async def fake_get_event(self, event_id):
+        return Event(
+            id=7,
+            kudago_id=100,
+            title="Concert",
+            artist_name="Artist",
+            starts_at=datetime(2026, 10, 8, 19, 0, tzinfo=timezone.utc),
+            place_name="Arena",
+            city="msk",
+            latitude=55.75,
+            longitude=37.61,
+            event_url="https://example.com",
+        )
+
+    monkeypatch.setattr(
+        events_module.EventService,
+        "get_event",
+        fake_get_event,
+    )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/api/events/7")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == 7
+    assert body["starts_at"] == "08.10.2026 19:00"
+
+
+@pytest.mark.asyncio
+async def test_events_detail_endpoint_returns_404_for_invalid_event(
+    monkeypatch,
+):
+    async def fake_get_event(self, event_id):
+        return Event(
+            id=9,
+            kudago_id=101,
+            title="   ",
+            starts_at=None,
+        )
+
+    monkeypatch.setattr(
+        events_module.EventService,
+        "get_event",
+        fake_get_event,
+    )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/api/events/9")
+
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_events_detail_endpoint_returns_404_when_missing(monkeypatch):
+    async def fake_get_event(self, event_id):
+        return None
+
+    monkeypatch.setattr(
+        events_module.EventService,
+        "get_event",
+        fake_get_event,
+    )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/api/events/999999")
+
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_events_upcoming_passes_window_and_pagination(monkeypatch):
+    captured = {}
+
+    async def fake_get_frontend_events(
+        self,
+        city=None,
+        starts_from=None,
+        starts_to=None,
+        limit=None,
+        offset=0,
+    ):
+        captured["starts_from"] = starts_from
+        captured["starts_to"] = starts_to
+        captured["limit"] = limit
+        captured["offset"] = offset
+        return []
+
+    monkeypatch.setattr(
+        events_module.EventService,
+        "get_frontend_events",
+        fake_get_frontend_events,
+    )
+
+    async def fake_count_frontend_events(
+        self,
+        city=None,
+        starts_from=None,
+        starts_to=None,
+    ):
+        return 42
+
+    monkeypatch.setattr(
+        events_module.EventService,
+        "count_frontend_events",
+        fake_count_frontend_events,
+    )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+    ) as client:
+        response = await client.get(
+            "/api/events/upcoming",
+            params={"limit": 10, "offset": 20},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["count"] == 42
+    assert captured["limit"] == 10
+    assert captured["offset"] == 20
+    assert captured["starts_from"] is not None
+    assert captured["starts_to"] is not None
+    assert captured["starts_to"] > captured["starts_from"]

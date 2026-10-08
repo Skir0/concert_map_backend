@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlparse
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -181,13 +182,34 @@ class EventSyncService:
     def _get_event_city(
         event_data: KudaGoEventPayload,
     ) -> str | None:
-        """Извлекает город из расширенного payload, если он передан."""
+        """Извлекает город из payload или из URL события."""
         location = getattr(event_data, "location", None)
         if isinstance(location, str):
-            return location.strip() or None
+            stripped = location.strip()
+            if stripped:
+                return stripped
         if isinstance(location, dict):
             for key in ("name", "slug", "title"):
                 value = location.get(key)
                 if isinstance(value, str) and value.strip():
                     return value.strip()
+        return EventSyncService._get_city_from_event_url(
+            event_data.site_url,
+        )
+
+    @staticmethod
+    def _get_city_from_event_url(
+        url: str | None,
+    ) -> str | None:
+        """Извлекает slug города из URL вида kudago.com/<city>/event/..."""
+        if not url:
+            return None
+        normalized = url if "://" in url else f"//{url}"
+        segments = [
+            segment
+            for segment in urlparse(normalized).path.split("/")
+            if segment
+        ]
+        if len(segments) >= 2 and segments[1] == "event":
+            return segments[0]
         return None

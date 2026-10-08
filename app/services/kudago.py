@@ -7,12 +7,28 @@ from typing import Any
 
 import httpx
 
+from app.core.config import settings
+
 
 BASE_URL = "https://kudago.com/public-api/v1.4"
 TIMEOUT = httpx.Timeout(15, connect=5)
 logger = logging.getLogger(__name__)
 
 EVENT_FIELDS = "id,title,dates,place,site_url,participants,location"
+
+ACCESS_DENIED_HINT = (
+    "KudaGo вернул 403 Forbidden: доступ к API заблокирован на стороне "
+    "сервиса (вероятно, по IP/региону). Укажите KUDAGO_PROXY_URL "
+    "(например, российский прокси/VPN) в .env и повторите синхронизацию."
+)
+
+
+def _make_client() -> httpx.AsyncClient:
+    """Создаёт клиент с учётом опционального прокси для KudaGo."""
+    proxy = settings.kudago_proxy_url
+    if proxy:
+        logger.info("KudaGo client uses proxy from KUDAGO_PROXY_URL")
+    return httpx.AsyncClient(timeout=TIMEOUT, proxy=proxy)
 
 
 class KudaGoService:
@@ -59,7 +75,7 @@ class KudaGoService:
         """Возвращает одну страницу событий для публичного API."""
         start, end = self.sync_window()
 
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        async with _make_client() as client:
             return await self._fetch_page(
                 client,
                 city,
@@ -82,7 +98,7 @@ class KudaGoService:
         page = start_page
         start, end = self.sync_window()
 
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        async with _make_client() as client:
             while max_pages is None or page < start_page + max_pages:
                 page_started = monotonic()
                 results = await self._fetch_page(
@@ -129,6 +145,7 @@ class KudaGoService:
         response = await self._get_with_retries(
             client, f"{BASE_URL}/events/", params
         )
+        self._raise_for_access_denied(response)
         response.raise_for_status()
         data = response.json()
         results = data.get("results", [])
@@ -196,16 +213,23 @@ class KudaGoService:
             "expand": "place,dates,participants",
         }
 
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        async with _make_client() as client:
             response = await self._get_with_retries(
                 client,
                 f"{BASE_URL}/events/{event_id}/",
                 params=params,
             )
 
+            self._raise_for_access_denied(response)
             response.raise_for_status()
 
             return response.json()
+
+    @staticmethod
+    def _raise_for_access_denied(response: httpx.Response) -> None:
+        """Преобразует блокировку API в понятную пользователю ошибку."""
+        if response.status_code == 403:
+            raise ValueError(ACCESS_DENIED_HINT)
 
     @staticmethod
     async def _get_with_retries(
