@@ -1,5 +1,5 @@
 @baseUrl = http://localhost:8000
-@eventId = 335
+@eventId = 333
 @syncId = 441
 @groupId = 1
 

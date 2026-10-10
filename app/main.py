@@ -5,6 +5,8 @@ from fastapi import FastAPI
 from app.api.db_events import router as db_events_router
 from app.api.kudago_events import router as kudago_events_router
 from app.api.sync import router as sync_router
+from app.api.auth import router as auth_router
+from app.api.groups import router as groups_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -21,6 +23,8 @@ app = FastAPI(
 app.include_router(kudago_events_router)
 app.include_router(db_events_router)
 app.include_router(sync_router)
+app.include_router(auth_router)
+app.include_router(groups_router)
 
 
 @app.get("/")
