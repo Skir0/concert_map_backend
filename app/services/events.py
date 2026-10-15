@@ -58,7 +58,7 @@ class EventService:
         """Возвращает ближайшие события, ограниченные тремя месяцами."""
         now = datetime.now(timezone.utc)
         starts_from = starts_from or now
-        starts_to = starts_to or _add_three_months(now)
+        starts_to = starts_to or add_three_months(now)
         return await self.get_events(
             limit=limit,
             offset=0,
@@ -69,6 +69,64 @@ class EventService:
             artist=artist,
             place=place,
         )
+
+    async def get_frontend_events(
+        self,
+        city: str | None = None,
+        starts_from: datetime | None = None,
+        starts_to: datetime | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+    ):
+        query = (
+            select(Event)
+            .where(*self._frontend_conditions(city, starts_from, starts_to))
+            .order_by(Event.starts_at, Event.id)
+            .offset(offset)
+        )
+        if limit is not None:
+            query = query.limit(limit)
+        result = await self.db.execute(query)
+        return result.scalars().unique().all()
+
+    async def count_frontend_events(
+        self,
+        city: str | None = None,
+        starts_from: datetime | None = None,
+        starts_to: datetime | None = None,
+    ) -> int:
+        query = select(func.count(Event.id)).where(
+            *self._frontend_conditions(city, starts_from, starts_to)
+        )
+        return await self.db.scalar(query) or 0
+
+    async def get_cities(self):
+        query = (
+            select(Event.city, func.count(Event.id).label("count"))
+            .where(Event.city.is_not(None), func.trim(Event.city) != "")
+            .group_by(Event.city)
+            .order_by(Event.city)
+        )
+        result = await self.db.execute(query)
+        return [
+            {"city": city, "count": count}
+            for city, count in result.all()
+        ]
+
+    @staticmethod
+    def _frontend_conditions(
+        city: str | None,
+        starts_from: datetime | None,
+        starts_to: datetime | None,
+    ):
+        conditions = [Event.starts_at.is_not(None), func.trim(Event.title) != ""]
+        if city:
+            conditions.append(func.lower(Event.city) == city.lower())
+        if starts_from is not None:
+            conditions.append(Event.starts_at >= starts_from)
+        if starts_to is not None:
+            conditions.append(Event.starts_at <= starts_to)
+        return conditions
 
     async def get_event(
         self,
@@ -85,7 +143,7 @@ class EventService:
         return result.scalar_one_or_none()
 
 
-def _add_three_months(value: datetime) -> datetime:
+def add_three_months(value: datetime) -> datetime:
     """Добавляет три календарных месяца без внешних зависимостей."""
     month = value.month + 3
     year = value.year + (month - 1) // 12
