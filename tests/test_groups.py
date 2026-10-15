@@ -22,15 +22,20 @@ async def test_create_and_join_persist_links_and_filters(registered_database_cli
     response = await create(client, departure_city="Минск", shared_accommodation=True, average_age="20–30", max_people_count=3)
     assert response.status_code == 201
     group_id = response.json()["group"]["id"]
+    assert response.json()["group"]["telegram_invite_url"] == "https://t.me/+event-1-invite"
     response = await client.post(f"/api/db/groups/{group_id}/applications", headers=auth_headers(2))
     assert response.status_code == 201
     assert response.json()["group"]["current_people_count"] == 2
     async with sessions() as session:
         group = await session.get(Group, group_id)
         assert (group.departure_city, group.shared_accommodation, group.average_age, group.max_people_count) == ("Минск", True, "20–30", 3)
+        assert group.telegram_chat_id == -100001
         applications = (await session.scalars(select(Application).order_by(Application.user_id))).all()
         assert [(a.event_id, a.group_id, a.user_id) for a in applications] == [(1, group_id, 1), (1, group_id, 2)]
         assert (await session.get(User, 2)).name == "user2"
+    groups = await client.get("/api/db/groups/?event_id=1")
+    assert groups.status_code == 200
+    assert [item["id"] for item in groups.json()] == [group_id]
 
 
 @pytest.mark.asyncio
@@ -101,7 +106,14 @@ async def test_concurrent_creation_reuses_user(registered_database_client):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("fields", [{"max_people_count": 0}, {"event_id": -1}, {"user": {"id": 2}}, {"user_id": 2}, {"current_people_count": 50}])
+@pytest.mark.parametrize("fields", [
+    {"max_people_count": 0},
+    {"event_id": -1},
+    {"user": {"id": 2}},
+    {"user_id": 2},
+    {"current_people_count": 50},
+    {"telegram_invite_url": "https://t.me/+untrusted"},
+])
 async def test_invalid_request(fields, registered_database_client):
     client, _ = registered_database_client
     response = await client.post(

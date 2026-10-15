@@ -14,7 +14,6 @@ class CreateGroupRequest(BaseModel):
     departure_city: NonEmptyString | None = None
     shared_accommodation: bool = False
     average_age: NonEmptyString | None = None
-    telegram_invite_url: NonEmptyString | None = None
     max_people_count: DatabaseId | None = None
 
 

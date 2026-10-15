@@ -14,8 +14,10 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-only-jwt-secret-not-for-production
 os.environ["AUTH_COOKIE_SECURE"] = "true"
 
 from app.db.database import Base, get_db
+from app.api.groups import get_telegram_group_service
 from app.main import app
 from app.models import Event
+from app.services.telegram_groups import TelegramGroupResult
 
 
 @pytest_asyncio.fixture
@@ -56,11 +58,23 @@ async def database_client():
 @pytest_asyncio.fixture
 async def registered_database_client(database_client):
     client, sessions = database_client
-    for user_id in (1, 2, 3):
-        response = await client.post("/api/auth/register", json={
-            "name": f"user{user_id}", "age": 25, "city": "Минск",
-            "email": f"user{user_id}@example.com", "password": "test-password",
-        })
-        assert response.status_code == 201
-        assert response.json()["id"] == user_id
-    yield client, sessions
+
+    class TestTelegramGroupService:
+        async def create_for_event(self, event):
+            return TelegramGroupResult(
+                telegram_chat_id=-100000 - event.id,
+                invite_url=f"https://t.me/+event-{event.id}-invite",
+            )
+
+    app.dependency_overrides[get_telegram_group_service] = TestTelegramGroupService
+    try:
+        for user_id in (1, 2, 3):
+            response = await client.post("/api/auth/register", json={
+                "name": f"user{user_id}", "age": 25, "city": "Минск",
+                "email": f"user{user_id}@example.com", "password": "test-password",
+            })
+            assert response.status_code == 201
+            assert response.json()["id"] == user_id
+        yield client, sessions
+    finally:
+        app.dependency_overrides.pop(get_telegram_group_service, None)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, ForeignKey, Integer, Text
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -20,6 +20,7 @@ class Group(Base):
         ForeignKey("events.id"),
         nullable=False,
     )
+    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     departure_city: Mapped[str | None] = mapped_column(Text, nullable=True)
     shared_accommodation: Mapped[bool] = mapped_column(
         Boolean,

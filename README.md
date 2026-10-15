@@ -48,15 +48,15 @@ Backend сервиса ConcertMap: предоставляет каталог к�
 
 ## Роли и варианты использования
 
-В API сейчас нет аутентификации и разграничения прав. Диаграмма отражает варианты использования продукта ConcertMap, в том числе пользовательские и административные сценарии, которые еще не доступны через этот backend API.
+Пользовательские операции создания групп и подачи заявок требуют cookie-аутентификации. Просмотр списка групп по событию доступен без входа, чтобы пользователь мог открыть ссылку-приглашение в Telegram.
 
 | Роль / участник | Действия |
 | --- | --- |
-| Пользователь | Просматривает и ищет события, открывает информацию о событии, создает группу или присоединяется к ней. Часть этих сценариев пока не реализована в backend API. |
+| Пользователь | Просматривает события, создает группу для концерта и открывает приглашение в Telegram, присоединяется к группе. |
 | Администратор | Обрабатывает запросы на добавление событий и запускает синхронизацию с KudaGo. В текущем API доступна синхронизация; обработка запросов на добавление события пока не реализована. |
 | KudaGo | Внешний источник событий, к которому backend обращается для чтения и синхронизации данных. |
 
-Модели `users`, `groups` и `applications` отражают предметную область совместного посещения событий. API для регистрации пользователей, создания групп и подачи заявок пока не реализовано; управление этими данными через HTTP API недоступно.
+Модели `users`, `groups` и `applications` отражают предметную область совместного посещения событий. Группы создаются через `POST /api/db/groups/`; для Telegram-группы backend хранит её chat ID и invite link. Внутренний сервис Telegram-бота использует авторизованный Telethon-аккаунт для создания группы; учётная запись сайта не получает права администратора Telegram.
 
 ### Диаграмма вариантов использования
 
@@ -97,3 +97,17 @@ ER-диаграмма отражает ORM-модели проекта. `events`
 Фильтры `city`, `title`, `artist` и `place` выполняются непосредственно в PostgreSQL через `ILIKE`. Для фильтрации города при полной синхронизации KudaGo должен передать `location`; при запуске синхронизации конкретного города значение запуска сохраняется в событии.
 
 Ошибки интеграции и синхронизации отражаются HTTP-статусом и/или полем `error` в статусе запуска. Endpoint запускает одну полную фоновую загрузку всех найденных событий; техническая пагинация KudaGo скрыта внутри клиента и нужна только для получения полного ответа внешнего API. Существующие записи определяются по уникальному `kudago_id`: новые вставляются, изменившиеся обновляются, неизменившиеся пропускаются. Данные из БД не удаляются. В логах фиксируются постановка в очередь, scope, границы периода, количество полученных событий, счётчики и итог запуска.
+# Creating concert Telegram groups
+
+The authenticated `POST /api/db/groups/` endpoint provisions a Telegram group
+for the event (using its artist, title, date, and venue from the database) and
+stores its invite link. The backend talks to the Telegram bot's internal
+`/internal/groups` endpoint; set `TELEGRAM_GROUP_SERVICE_URL` and
+`TELEGRAM_GROUP_SERVICE_TOKEN` in the backend environment. Configure the bot
+with the same token and set `TELEGRAM_GROUP_SERVICE_HOST` / `PORT` so the
+backend can reach it. Apply the backend Alembic migrations before deployment.
+
+`GET /api/db/groups/?event_id=<id>` returns provisioned groups with invite
+links for the frontend. The website creator gets a membership record in the
+backend database; no Telegram administrator privileges or Telegram membership
+are assigned to that website account.

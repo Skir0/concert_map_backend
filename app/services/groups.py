@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Application, Event, Group
 from app.schemas.group import CreateGroupRequest
+from app.services.telegram_groups import TelegramGroupService
 
 logger = logging.getLogger(__name__)
 
@@ -23,25 +24,47 @@ class MembershipConflict(Exception):
 
 
 class GroupService:
-    def __init__(self, db: AsyncSession):
+    def __init__(
+        self,
+        db: AsyncSession,
+        telegram_group_service: TelegramGroupService,
+    ):
         self.db = db
+        self.telegram_group_service = telegram_group_service
 
     async def create_group(
         self, data: CreateGroupRequest, user_id: int,
     ) -> tuple[Group, Application]:
         # Authentication already starts a transaction on this request's session.
         # Commit only on success; get_db closes and rolls back failed requests.
-        if await self.db.get(Event, data.event_id) is None:
+        event = await self.db.get(Event, data.event_id)
+        if event is None:
             raise EventNotFound
 
         group = Group(**data.model_dump(), current_people_count=0)
         self.db.add(group)
         await self.db.flush()
         application = await self._add_member(group, user_id)
+        telegram_group = await self.telegram_group_service.create_for_event(
+            event
+        )
+        group.telegram_chat_id = telegram_group.telegram_chat_id
+        group.telegram_invite_url = str(telegram_group.invite_url)
         await self.db.commit()
 
         logger.info("Created group %s for event %s", group.id, group.event_id)
         return group, application
+
+    async def list_groups(self, event_id: int) -> list[Group]:
+        result = await self.db.scalars(
+            select(Group)
+            .where(
+                Group.event_id == event_id,
+                Group.telegram_invite_url.is_not(None),
+            )
+            .order_by(Group.id)
+        )
+        return list(result.all())
 
     async def join_group(
         self, group_id: int, user_id: int,
