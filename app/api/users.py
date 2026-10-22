@@ -53,7 +53,7 @@ async def _save_profile(user: User, db: AsyncSession) -> User:
     return user
 
 
-@router.put("/me/name", response_model=UserResponse)
+@router.patch("/me/name", response_model=UserResponse)
 async def update_my_name(
     data: UserNameUpdate,
     user: User = Depends(get_current_user),
@@ -63,7 +63,7 @@ async def update_my_name(
     return await _save_profile(user, db)
 
 
-@router.put("/me/age", response_model=UserResponse)
+@router.patch("/me/age", response_model=UserResponse)
 async def update_my_age(
     data: UserAgeUpdate,
     user: User = Depends(get_current_user),
@@ -73,7 +73,7 @@ async def update_my_age(
     return await _save_profile(user, db)
 
 
-@router.put("/me/city", response_model=UserResponse)
+@router.patch("/me/city", response_model=UserResponse)
 async def update_my_city(
     data: UserCityUpdate,
     user: User = Depends(get_current_user),
@@ -83,7 +83,7 @@ async def update_my_city(
     return await _save_profile(user, db)
 
 
-@router.put("/me/email", response_model=UserResponse)
+@router.patch("/me/email", response_model=UserResponse)
 async def update_my_email(
     data: UserEmailUpdate,
     user: User = Depends(get_current_user),

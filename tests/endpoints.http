@@ -28,25 +28,25 @@ Content-Type: application/json
 GET {{baseUrl}}/api/auth/me
 
 ### Update name (cookie from login)
-PUT {{baseUrl}}/api/users/me/name
+PATCH {{baseUrl}}/api/users/me/name
 Content-Type: application/json
 
 {"name": "Никита"}
 
 ### Update age (cookie from login)
-PUT {{baseUrl}}/api/users/me/age
+PATCH {{baseUrl}}/api/users/me/age
 Content-Type: application/json
 
 {"age": 26}
 
 ### Update city (cookie from login)
-PUT {{baseUrl}}/api/users/me/city
+PATCH {{baseUrl}}/api/users/me/city
 Content-Type: application/json
 
 {"city": "Брест"}
 
 ### Update email (cookie from login; subsequent logins use the new email)
-PUT {{baseUrl}}/api/users/me/email
+PATCH {{baseUrl}}/api/users/me/email
 Content-Type: application/json
 
 {"email": "nikita.new@example.com"}

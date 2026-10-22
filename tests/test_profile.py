@@ -44,9 +44,9 @@ async def test_update_only_current_user_field(profile_client, field, value, expe
         other = User(name="Другой пользователь", email="other@example.com", age=40, city="Москва")
         session.add(other)
     expected_profile = {**profile, field: expected}
-    # Repeating the same PUT keeps the same profile.
+    # Repeating the same PATCH keeps the same profile.
     for _ in range(2):
-        response = await client.put(f"/api/users/me/{field}", json={field: value})
+        response = await client.patch(f"/api/users/me/{field}", json={field: value})
         assert response.status_code == 200
         assert response.json() == expected_profile
     assert (await client.get("/api/auth/me")).json() == expected_profile
@@ -64,7 +64,7 @@ async def test_update_only_current_user_field(profile_client, field, value, expe
 async def test_profile_requires_cookie(field):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://test") as client:
         for cookies in ({}, {"Cookie": f"{COOKIE_NAME}=invalid-token"}):
-            response = await client.put(
+            response = await client.patch(
                 f"/api/users/me/{field}", json={field: PROFILE[field]}, headers=cookies,
             )
             assert response.status_code == 401
@@ -81,7 +81,7 @@ async def test_profile_rejects_invalid_body(profile_client, field, invalid_body)
         "extra": {field: PROFILE[field], "password_hash": "client-hash"},
         "user_id": {field: PROFILE[field], "user_id": 999},
     }
-    response = await client.put(f"/api/users/me/{field}", json=bodies[invalid_body])
+    response = await client.patch(f"/api/users/me/{field}", json=bodies[invalid_body])
     assert response.status_code == 422
     assert (await client.get("/api/auth/me")).json() == profile
 
@@ -94,7 +94,7 @@ async def test_profile_rejects_invalid_body(profile_client, field, invalid_body)
 ])
 async def test_profile_rejects_invalid_values(profile_client, field, value):
     client, _, profile = profile_client
-    response = await client.put(f"/api/users/me/{field}", json={field: value})
+    response = await client.patch(f"/api/users/me/{field}", json={field: value})
     assert response.status_code == 422
     assert (await client.get("/api/auth/me")).json() == profile
 
@@ -106,18 +106,18 @@ async def test_email_conflict_preserves_profile(profile_client):
         **PROFILE, "email": "other@example.com", "password": PASSWORD,
     })
     assert response.status_code == 201
-    response = await client.put("/api/users/me/email", json={"email": "OTHER@EXAMPLE.COM"})
+    response = await client.patch("/api/users/me/email", json={"email": "OTHER@EXAMPLE.COM"})
     assert response.status_code == 409
     assert (await client.get("/api/auth/me")).json() == profile
     # A rejected update must not prevent subsequent updates.
-    response = await client.put("/api/users/me/email", json={"email": "new@example.com"})
+    response = await client.patch("/api/users/me/email", json={"email": "new@example.com"})
     assert response.status_code == 200
 
 
 @pytest.mark.asyncio
 async def test_email_change_updates_login(profile_client):
     client, _, profile = profile_client
-    response = await client.put("/api/users/me/email", json={"email": "new@example.com"})
+    response = await client.patch("/api/users/me/email", json={"email": "new@example.com"})
     assert response.status_code == 200
     await client.post("/api/auth/logout")
     response = await client.post("/api/auth/login", json={
