@@ -51,6 +51,35 @@ class UserUpdate(BaseModel):
         return self
 
 
+class UserNameUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: NonEmptyString
+
+
+class UserAgeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    age: int = Field(strict=True, gt=0, le=2147483647)
+
+
+class UserCityUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    city: NonEmptyString
+
+
+class UserEmailUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

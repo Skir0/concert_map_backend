@@ -3,9 +3,23 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dependencies import get_current_user
 from app.db.database import get_db
+from app.models.application import Application
+from app.models.event import Event
+from app.models.group import Group
 from app.models.user import User
-from app.schemas.user import UserCreate, UserResponse, UserUpdate
+from app.schemas.db_event import EventResponse
+from app.schemas.group import GroupResponse
+from app.schemas.user import (
+    UserAgeUpdate,
+    UserCityUpdate,
+    UserCreate,
+    UserEmailUpdate,
+    UserNameUpdate,
+    UserResponse,
+    UserUpdate,
+)
 
 
 router = APIRouter(prefix="/api/users", tags=["Users"])
@@ -32,6 +46,92 @@ async def list_users(
 ):
     result = await db.scalars(select(User).order_by(User.id).offset(skip).limit(limit))
     return result.all()
+
+
+@router.get("/me/events", response_model=list[EventResponse])
+async def list_my_events(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Концерты, на которые у текущего пользователя есть заявка."""
+    result = await db.scalars(
+        select(Event)
+        .where(Event.applications.any(Application.user_id == user.id))
+        .order_by(Event.starts_at, Event.id)
+        .offset(skip)
+        .limit(limit)
+    )
+    return result.all()
+
+
+@router.get("/me/groups", response_model=list[GroupResponse])
+async def list_my_groups(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Группы, в которых состоит текущий пользователь."""
+    result = await db.scalars(
+        select(Group)
+        .where(Group.applications.any(Application.user_id == user.id))
+        .order_by(Group.id)
+        .offset(skip)
+        .limit(limit)
+    )
+    return result.all()
+
+
+async def _save_profile(user: User, db: AsyncSession) -> User:
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Email already exists") from exc
+    await db.refresh(user)
+    return user
+
+
+@router.patch("/me/name", response_model=UserResponse)
+async def update_my_name(
+    data: UserNameUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user.name = data.name
+    return await _save_profile(user, db)
+
+
+@router.patch("/me/age", response_model=UserResponse)
+async def update_my_age(
+    data: UserAgeUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user.age = data.age
+    return await _save_profile(user, db)
+
+
+@router.patch("/me/city", response_model=UserResponse)
+async def update_my_city(
+    data: UserCityUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user.city = data.city
+    return await _save_profile(user, db)
+
+
+@router.patch("/me/email", response_model=UserResponse)
+async def update_my_email(
+    data: UserEmailUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user.email = data.email
+    return await _save_profile(user, db)
 
 
 @router.get("/{user_id}", response_model=UserResponse)
