@@ -27,6 +27,30 @@ Content-Type: application/json
 ### Current user (cookie from login)
 GET {{baseUrl}}/api/auth/me
 
+### Update name (cookie from login)
+PUT {{baseUrl}}/api/users/me/name
+Content-Type: application/json
+
+{"name": "Никита"}
+
+### Update age (cookie from login)
+PUT {{baseUrl}}/api/users/me/age
+Content-Type: application/json
+
+{"age": 26}
+
+### Update city (cookie from login)
+PUT {{baseUrl}}/api/users/me/city
+Content-Type: application/json
+
+{"city": "Брест"}
+
+### Update email (cookie from login; subsequent logins use the new email)
+PUT {{baseUrl}}/api/users/me/email
+Content-Type: application/json
+
+{"email": "nikita.new@example.com"}
+
 ### Create a group (cookie from login; no user ID in the body)
 POST {{baseUrl}}/api/db/groups/
 Content-Type: application/json

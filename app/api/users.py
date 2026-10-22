@@ -3,9 +3,18 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.models.user import User
-from app.schemas.user import UserCreate, UserResponse, UserUpdate
+from app.schemas.user import (
+    UserAgeUpdate,
+    UserCityUpdate,
+    UserCreate,
+    UserEmailUpdate,
+    UserNameUpdate,
+    UserResponse,
+    UserUpdate,
+)
 
 
 router = APIRouter(prefix="/api/users", tags=["Users"])
@@ -32,6 +41,56 @@ async def list_users(
 ):
     result = await db.scalars(select(User).order_by(User.id).offset(skip).limit(limit))
     return result.all()
+
+
+async def _save_profile(user: User, db: AsyncSession) -> User:
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Email already exists") from exc
+    await db.refresh(user)
+    return user
+
+
+@router.put("/me/name", response_model=UserResponse)
+async def update_my_name(
+    data: UserNameUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user.name = data.name
+    return await _save_profile(user, db)
+
+
+@router.put("/me/age", response_model=UserResponse)
+async def update_my_age(
+    data: UserAgeUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user.age = data.age
+    return await _save_profile(user, db)
+
+
+@router.put("/me/city", response_model=UserResponse)
+async def update_my_city(
+    data: UserCityUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user.city = data.city
+    return await _save_profile(user, db)
+
+
+@router.put("/me/email", response_model=UserResponse)
+async def update_my_email(
+    data: UserEmailUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user.email = data.email
+    return await _save_profile(user, db)
 
 
 @router.get("/{user_id}", response_model=UserResponse)
