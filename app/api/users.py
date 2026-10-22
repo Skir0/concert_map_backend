@@ -5,7 +5,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user
 from app.db.database import get_db
+from app.models.application import Application
+from app.models.event import Event
+from app.models.group import Group
 from app.models.user import User
+from app.schemas.db_event import EventResponse
+from app.schemas.group import GroupResponse
 from app.schemas.user import (
     UserAgeUpdate,
     UserCityUpdate,
@@ -40,6 +45,42 @@ async def list_users(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.scalars(select(User).order_by(User.id).offset(skip).limit(limit))
+    return result.all()
+
+
+@router.get("/me/events", response_model=list[EventResponse])
+async def list_my_events(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Концерты, на которые у текущего пользователя есть заявка."""
+    result = await db.scalars(
+        select(Event)
+        .where(Event.applications.any(Application.user_id == user.id))
+        .order_by(Event.starts_at, Event.id)
+        .offset(skip)
+        .limit(limit)
+    )
+    return result.all()
+
+
+@router.get("/me/groups", response_model=list[GroupResponse])
+async def list_my_groups(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Группы, в которых состоит текущий пользователь."""
+    result = await db.scalars(
+        select(Group)
+        .where(Group.applications.any(Application.user_id == user.id))
+        .order_by(Group.id)
+        .offset(skip)
+        .limit(limit)
+    )
     return result.all()
 
 

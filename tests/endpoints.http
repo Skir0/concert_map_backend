@@ -27,6 +27,12 @@ Content-Type: application/json
 ### Current user (cookie from login)
 GET {{baseUrl}}/api/auth/me
 
+### Current user's concerts (cookie from login)
+GET {{baseUrl}}/api/users/me/events?skip=0&limit=50
+
+### Current user's groups (cookie from login)
+GET {{baseUrl}}/api/users/me/groups?skip=0&limit=50
+
 ### Update name (cookie from login)
 PATCH {{baseUrl}}/api/users/me/name
 Content-Type: application/json
