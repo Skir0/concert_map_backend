@@ -1,0 +1,178 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.dependencies import require_permission
+from app.db.database import get_db
+from app.models.application import Application
+from app.models.group import Group
+from app.models.rbac import AdminAuditLog
+from app.models.user import User
+from app.schemas.admin import (
+    AdminApplicationUpdate,
+    AdminGroupDetail,
+    AdminGroupUpdate,
+    AdminUserDetail,
+)
+from app.schemas.db_event import EventResponse
+from app.schemas.group import ApplicationResponse, GroupResponse
+from app.schemas.user import UserResponse
+
+
+router = APIRouter(prefix="/api/admin", tags=["Admin"])
+
+
+@router.get("/users", response_model=list[UserResponse])
+async def list_users(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    _: User = Depends(require_permission("users:read")),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.scalars(select(User).order_by(User.id).offset(skip).limit(limit))
+    return result.all()
+
+
+@router.get("/users/{user_id}", response_model=AdminUserDetail)
+async def get_user_detail(
+    user_id: int,
+    _: User = Depends(require_permission("users:read")),
+    db: AsyncSession = Depends(get_db),
+):
+    user = await db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    applications = await db.scalars(
+        select(Application)
+        .options(selectinload(Application.event), selectinload(Application.group))
+        .where(Application.user_id == user_id)
+        .order_by(Application.event_id, Application.id)
+    )
+    rows = applications.all()
+    events_by_id = {app.event.id: app.event for app in rows}
+    groups_by_id = {app.group.id: app.group for app in rows if app.group is not None}
+    return {
+        "user": user,
+        "events": [EventResponse.model_validate(event) for event in events_by_id.values()],
+        "groups": [GroupResponse.model_validate(group) for group in groups_by_id.values()],
+    }
+
+
+@router.get("/groups", response_model=list[AdminGroupDetail])
+async def list_groups(
+    event_id: int | None = Query(default=None, gt=0, le=2147483647),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    _: User = Depends(require_permission("groups:read")),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Group).options(
+        selectinload(Group.applications).selectinload(Application.user)
+    ).order_by(Group.id).offset(skip).limit(limit)
+    if event_id is not None:
+        query = query.where(Group.event_id == event_id)
+    groups = (await db.scalars(query)).unique().all()
+    return [
+        {"group": group, "members": [application.user for application in group.applications]}
+        for group in groups
+    ]
+
+
+@router.get("/groups/{group_id}", response_model=AdminGroupDetail)
+async def get_group_detail(
+    group_id: int,
+    _: User = Depends(require_permission("groups:read")),
+    db: AsyncSession = Depends(get_db),
+):
+    group = await db.scalar(
+        select(Group)
+        .options(selectinload(Group.applications).selectinload(Application.user))
+        .where(Group.id == group_id)
+    )
+    if group is None:
+        raise HTTPException(status_code=404, detail="Group not found")
+    return {"group": group, "members": [app.user for app in group.applications]}
+
+
+@router.patch("/groups/{group_id}", response_model=GroupResponse)
+async def update_group(
+    group_id: int,
+    data: AdminGroupUpdate,
+    admin: User = Depends(require_permission("groups:manage")),
+    db: AsyncSession = Depends(get_db),
+):
+    group = await db.scalar(select(Group).where(Group.id == group_id).with_for_update())
+    if group is None:
+        raise HTTPException(status_code=404, detail="Group not found")
+    changes = data.model_dump(exclude_unset=True)
+    if "max_people_count" in changes and changes["max_people_count"] is not None:
+        if changes["max_people_count"] < group.current_people_count:
+            raise HTTPException(status_code=409, detail="Capacity cannot be below current membership")
+    before = {field: getattr(group, field) for field in changes}
+    for field, value in changes.items():
+        setattr(group, field, value)
+    db.add(AdminAuditLog(
+        actor_user_id=admin.id,
+        action="update",
+        entity_type="group",
+        entity_id=group.id,
+        before=before,
+        after=changes,
+    ))
+    await db.commit()
+    await db.refresh(group)
+    return group
+
+
+@router.patch("/applications/{application_id}", response_model=ApplicationResponse)
+async def update_application_group(
+    application_id: int,
+    data: AdminApplicationUpdate,
+    admin: User = Depends(require_permission("groups:manage")),
+    db: AsyncSession = Depends(get_db),
+):
+    application = await db.scalar(
+        select(Application).where(Application.id == application_id).with_for_update()
+    )
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    requested_group_id = data.group_id
+    if requested_group_id == application.group_id:
+        return application
+
+    group_ids = sorted({group_id for group_id in (application.group_id, requested_group_id) if group_id is not None})
+    groups = (await db.scalars(
+        select(Group).where(Group.id.in_(group_ids)).order_by(Group.id).with_for_update()
+    )).all() if group_ids else []
+    groups_by_id = {group.id: group for group in groups}
+    old_group = groups_by_id.get(application.group_id)
+    new_group = groups_by_id.get(requested_group_id)
+    if application.group_id is not None and old_group is None:
+        raise HTTPException(status_code=409, detail="Current group is missing")
+    if requested_group_id is not None:
+        if new_group is None:
+            raise HTTPException(status_code=404, detail="Group not found")
+        if new_group.event_id != application.event_id:
+            raise HTTPException(status_code=409, detail="Group belongs to a different event")
+        if new_group.max_people_count is not None and new_group.current_people_count >= new_group.max_people_count:
+            raise HTTPException(status_code=409, detail="Group is full")
+    if old_group is not None:
+        if old_group.current_people_count <= 0:
+            raise HTTPException(status_code=409, detail="Group member count is inconsistent")
+        old_group.current_people_count -= 1
+    if new_group is not None:
+        new_group.current_people_count += 1
+    before = {"group_id": application.group_id}
+    application.group_id = requested_group_id
+    db.add(AdminAuditLog(
+        actor_user_id=admin.id,
+        action="update",
+        entity_type="application",
+        entity_id=application.id,
+        before=before,
+        after={"group_id": requested_group_id},
+    ))
+    await db.commit()
+    await db.refresh(application)
+    return application
