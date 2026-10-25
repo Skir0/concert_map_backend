@@ -2,3 +2,8 @@
 .idea/
 __pycache__/
 .venv/
+
+*.py[cod]
+*.so
+venv/
+.DS_Store
