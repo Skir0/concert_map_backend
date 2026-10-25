@@ -1,10 +1,13 @@
 from calendar import monthrange
 from datetime import datetime, timezone
+import logging
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
+
+logger = logging.getLogger(__name__)
 
 
 class EventService:
@@ -24,6 +27,7 @@ class EventService:
         place: str | None = None,
     ):
         """Возвращает события с фильтрами, сортировкой и пагинацией."""
+        logger.debug("Listing events: limit=%s offset=%s", limit, offset)
         query = select(Event)
         if starts_from is not None:
             query = query.where(Event.starts_at >= starts_from)
@@ -78,6 +82,7 @@ class EventService:
         limit: int | None = None,
         offset: int = 0,
     ):
+        logger.debug("Listing frontend events: limit=%s offset=%s", limit, offset)
         query = (
             select(Event)
             .where(*self._frontend_conditions(city, starts_from, starts_to))
@@ -95,12 +100,14 @@ class EventService:
         starts_from: datetime | None = None,
         starts_to: datetime | None = None,
     ) -> int:
+        logger.debug("Counting frontend events")
         query = select(func.count(Event.id)).where(
             *self._frontend_conditions(city, starts_from, starts_to)
         )
         return await self.db.scalar(query) or 0
 
     async def get_cities(self):
+        logger.debug("Listing event cities")
         query = (
             select(Event.city, func.count(Event.id).label("count"))
             .where(Event.city.is_not(None), func.trim(Event.city) != "")
@@ -133,6 +140,7 @@ class EventService:
         event_id: int,
     ):
         """Возвращает событие по внутреннему идентификатору."""
+        logger.debug("Loading event %s", event_id)
         query = (
             select(Event)
             .where(Event.id == event_id)
@@ -140,7 +148,10 @@ class EventService:
 
         result = await self.db.execute(query)
 
-        return result.scalar_one_or_none()
+        event = result.scalar_one_or_none()
+        if event is None:
+            logger.warning("Event %s not found", event_id)
+        return event
 
 
 def add_three_months(value: datetime) -> datetime:

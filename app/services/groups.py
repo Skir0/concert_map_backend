@@ -39,6 +39,7 @@ class GroupService:
         # Commit only on success; get_db closes and rolls back failed requests.
         event = await self.db.get(Event, data.event_id)
         if event is None:
+            logger.warning("Cannot create group: event %s not found", data.event_id)
             raise EventNotFound
 
         group = Group(**data.model_dump(), current_people_count=0)
@@ -56,6 +57,7 @@ class GroupService:
         return group, application
 
     async def list_groups(self, event_id: int) -> list[Group]:
+        logger.debug("Listing groups for event %s", event_id)
         result = await self.db.scalars(
             select(Group)
             .where(
@@ -74,11 +76,13 @@ class GroupService:
             select(Group).where(Group.id == group_id).with_for_update()
         )
         if group is None:
+            logger.warning("Cannot join group %s: not found", group_id)
             raise GroupNotFound
         if (
             group.max_people_count is not None
             and group.current_people_count >= group.max_people_count
         ):
+            logger.warning("Cannot join group %s: capacity reached", group_id)
             raise MembershipConflict("Group is full")
 
         application = await self._add_member(group, user_id)
@@ -95,6 +99,7 @@ class GroupService:
             .returning(Application)
         )
         if application is None:
+            logger.warning("Duplicate membership: user=%s event=%s", user_id, group.event_id)
             raise MembershipConflict("User already has an application for this event")
 
         group.current_people_count += 1

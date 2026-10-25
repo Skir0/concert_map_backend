@@ -1,7 +1,7 @@
 import logging
 
 import httpx
-from pydantic import AnyHttpUrl, BaseModel, Field, SecretStr, ValidationError
+from pydantic import AnyHttpUrl, BaseModel, SecretStr, ValidationError
 
 from app.core.config import settings
 from app.models.event import Event
@@ -38,6 +38,7 @@ class TelegramGroupService:
             or not self.service_token
             or not self.service_token.get_secret_value()
         ):
+            logger.warning("Telegram group creation is not configured")
             raise TelegramGroupServiceNotConfigured
 
         payload = {
@@ -57,9 +58,12 @@ class TelegramGroupService:
                     },
                 )
                 response.raise_for_status()
-                return TelegramGroupResult.model_validate(response.json())
+                group = TelegramGroupResult.model_validate(response.json())
+                logger.info("Telegram group created for event %s", event.id)
+                return group
         except (httpx.HTTPError, ValueError, ValidationError) as error:
-            logger.exception("Telegram group service request failed for event %s", event.id)
+            logger.error("Telegram group service request failed for event %s (%s)",
+                         event.id, type(error).__name__)
             raise TelegramGroupServiceError(
                 "Telegram group creation service failed"
             ) from error

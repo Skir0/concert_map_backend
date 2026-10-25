@@ -1,3 +1,5 @@
+import logging
+
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyCookie
@@ -12,6 +14,7 @@ from app.services.auth import COOKIE_NAME, JWT_ALGORITHM
 
 
 cookie_scheme = APIKeyCookie(name=COOKIE_NAME, auto_error=False)
+logger = logging.getLogger(__name__)
 
 
 async def get_current_user(
@@ -23,6 +26,7 @@ async def get_current_user(
         detail="Authentication required",
     )
     if not token:
+        logger.debug("Authentication cookie missing")
         raise unauthorized
     try:
         payload = jwt.decode(
@@ -38,10 +42,12 @@ async def get_current_user(
         if not 0 < user_id <= 2147483647:
             raise ValueError("Invalid user ID")
     except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError) as exc:
+        logger.warning("Authentication cookie rejected: invalid or expired token")
         raise unauthorized from exc
 
     user = await db.get(User, user_id)
     if user is None or not user.email or not user.password_hash:
+        logger.warning("Authentication cookie rejected: user unavailable")
         raise unauthorized
     return user
 

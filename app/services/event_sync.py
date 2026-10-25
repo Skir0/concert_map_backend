@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
+from app.core.logging import TRACE
 from app.schemas.kudago_event import (
     KudaGoEventPayload,
     parse_kudago_event,
@@ -67,11 +68,13 @@ class EventSyncService:
             try:
                 event = parse_kudago_event(raw_event)
             except (ValidationError, ValueError):
+                logger.warning("Skipping invalid KudaGo event")
                 skipped_count += 1
                 continue
             if starts_from <= event.get_start_datetime() <= starts_to:
                 parsed_by_id[event.id] = event
             else:
+                logger.log(TRACE, "Skipping event %s outside sync window", event.id)
                 skipped_count += 1
         return list(parsed_by_id.values()), skipped_count
 
@@ -82,6 +85,7 @@ class EventSyncService:
         """Загружает существующие записи одним SQL-запросом."""
         if not events:
             return {}
+        logger.debug("Loading %s existing event candidates", len(events))
         result = await self.session.execute(
             select(Event).where(
                 Event.kudago_id.in_([event.id for event in events])

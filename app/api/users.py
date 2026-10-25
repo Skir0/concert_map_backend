@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +17,7 @@ from app.schemas.user import UserAgeUpdate, UserCityUpdate, UserEmailUpdate, Use
 
 
 router = APIRouter(prefix="/api/users", tags=["Users"])
+logger = logging.getLogger(__name__)
 
 
 async def _save_profile(user: User, db: AsyncSession) -> User:
@@ -24,6 +27,7 @@ async def _save_profile(user: User, db: AsyncSession) -> User:
         await db.rollback()
         raise HTTPException(status_code=409, detail="Email already exists") from exc
     await db.refresh(user)
+    logger.info("User %s created", user.id)
     return user
 
 
@@ -72,6 +76,17 @@ async def list_my_groups(
         .limit(limit)
     )
     return result.all()
+
+
+async def _save_profile(user: User, db: AsyncSession) -> User:
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Email already exists") from exc
+    await db.refresh(user)
+    logger.info("User %s profile updated", user.id)
+    return user
 
 
 @router.patch("/me/name", response_model=UserResponse)
@@ -123,4 +138,32 @@ async def get_user(
     user = await db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
+
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(user, field, value)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Email already exists") from exc
+    await db.refresh(user)
+    logger.info("User %s updated", user.id)
     return user
+
+
+@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user(user_id: int, db: AsyncSession = Depends(get_db)):
+    user = await db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    await db.delete(user)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="User has related applications and cannot be deleted",
+        ) from exc
+    logger.info("User %s deleted", user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
