@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.models.user import User
+from app.models.rbac import Role, user_roles
 from app.schemas.auth import RegisterRequest
 
 
@@ -44,6 +45,15 @@ async def register_user(db: AsyncSession, data: RegisterRequest) -> User | None:
         .on_conflict_do_nothing(constraint="uq_users_email")
         .returning(User)
     )
+    if user is not None:
+        user_role = await db.scalar(select(Role).where(Role.name == "user"))
+        if user_role is None:
+            user_role = Role(name="user")
+            db.add(user_role)
+            await db.flush()
+        await db.execute(
+            insert(user_roles).values(user_id=user.id, role_id=user_role.id)
+        )
     await db.commit()
     if user is None:
         logger.warning("Registration rejected: email already registered")

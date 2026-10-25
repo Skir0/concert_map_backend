@@ -3,11 +3,13 @@ import logging
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyCookie
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.database import get_db
 from app.models.user import User
+from app.models.rbac import Permission, Role, role_permissions, user_roles
 from app.services.auth import COOKIE_NAME, JWT_ALGORITHM
 
 
@@ -48,3 +50,21 @@ async def get_current_user(
         logger.warning("Authentication cookie rejected: user unavailable")
         raise unauthorized
     return user
+
+
+def require_permission(permission_code: str):
+    async def dependency(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> User:
+        permission = await db.scalar(
+            select(Permission.id)
+            .join(role_permissions, role_permissions.c.permission_id == Permission.id)
+            .join(Role, Role.id == role_permissions.c.role_id)
+            .join(user_roles, user_roles.c.role_id == Role.id)
+            .join(User, User.id == user_roles.c.user_id)
+            .where(User.id == user.id, Permission.code == permission_code)
+            .limit(1)
+        )
+        if permission is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+        return user
+
+    return dependency

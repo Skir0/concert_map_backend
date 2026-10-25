@@ -4,3 +4,8 @@ __pycache__/
 .venv/
 .pytest_cache/
 log/*.txt
+
+*.py[cod]
+*.so
+venv/
+.DS_Store

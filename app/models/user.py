@@ -9,6 +9,7 @@ from app.db.database import Base
 
 if TYPE_CHECKING:
     from app.models.application import Application
+    from app.models.rbac import Role
 
 
 class User(Base):
@@ -24,4 +25,7 @@ class User(Base):
 
     applications: Mapped[list[Application]] = relationship(
         back_populates="user"
+    )
+    roles: Mapped[list[Role]] = relationship(
+        secondary="user_roles", back_populates="users"
     )
