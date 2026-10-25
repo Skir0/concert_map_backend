@@ -135,3 +135,21 @@ backend can reach it. Apply the backend Alembic migrations before deployment.
 links for the frontend. The website creator gets a membership record in the
 backend database; no Telegram administrator privileges or Telegram membership
 are assigned to that website account.
+
+## Логирование и модульные тесты
+
+Конфигурация: [`app/core/logging.py`](app/core/logging.py). Используется стандартный
+Python `logging` с `RotatingFileHandler`: файл `log/log.txt`, ротация при 1 МиБ,
+до пяти архивов `log/log.1.txt` … `log/log.5.txt`. Все эти файлы исключены из Git.
+По умолчанию уровень `INFO`; для подробной диагностики запускайте приложение
+с `LOG_LEVEL=TRACE` (либо `DEBUG`). `TRACE` — начало запроса и сессии БД,
+`DEBUG` — детали операций, `INFO` — успешные операции, `WARNING` — отказы и
+некорректные данные, `ERROR` — сбой операции, `CRITICAL` (аналог fatal) —
+невозможность создать движок БД при старте.
+
+Тесты находятся в [`tests/`](tests/). Пользовательский сервис в этом проекте —
+функции регистрации и входа в `app/services/auth.py`; их модульные тесты —
+`tests/test_auth_service.py`. Добавлены параметризованные проверки остальных
+сервисов и ротации логов. Запуск: `python -m pytest -q`.
+Модульные тесты используют подмены БД и HTTP; существующие интеграционные тесты
+требуют `TEST_DATABASE_URL` и без него пропускаются.

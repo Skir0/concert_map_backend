@@ -1,11 +1,5 @@
-from collections.abc import AsyncIterator
+"""Shared database dependency, including session lifecycle logging."""
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.db.database import get_db
 
-from app.db.database import async_session
-
-
-async def get_db() -> AsyncIterator[AsyncSession]:
-    """Общая зависимость FastAPI: одна сессия на запрос."""
-    async with async_session() as session:
-        yield session
+__all__ = ["get_db"]
