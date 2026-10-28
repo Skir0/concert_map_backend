@@ -9,11 +9,14 @@ from app.core.dependencies import get_current_user, require_permission
 from app.db.database import get_db
 from app.models.application import Application
 from app.models.event import Event
+from app.models.event_submission import EventSubmission
 from app.models.group import Group
 from app.models.user import User
 from app.schemas.db_event import EventResponse
+from app.schemas.event_submission import EventSubmissionCreate, EventSubmissionCreateResponse, EventSubmissionRead
 from app.schemas.group import GroupResponse
 from app.schemas.user import UserAgeUpdate, UserCityUpdate, UserEmailUpdate, UserNameUpdate, UserResponse
+from app.services.event_submission import EventSubmissionService
 
 
 router = APIRouter(prefix="/api/users", tags=["Users"])
@@ -27,7 +30,7 @@ async def _save_profile(user: User, db: AsyncSession) -> User:
         await db.rollback()
         raise HTTPException(status_code=409, detail="Email already exists") from exc
     await db.refresh(user)
-    logger.info("User %s created", user.id)
+    logger.info("User %s profile updated", user.id)
     return user
 
 
@@ -78,17 +81,6 @@ async def list_my_groups(
     return result.all()
 
 
-async def _save_profile(user: User, db: AsyncSession) -> User:
-    try:
-        await db.commit()
-    except IntegrityError as exc:
-        await db.rollback()
-        raise HTTPException(status_code=409, detail="Email already exists") from exc
-    await db.refresh(user)
-    logger.info("User %s profile updated", user.id)
-    return user
-
-
 @router.patch("/me/name", response_model=UserResponse)
 async def update_my_name(
     data: UserNameUpdate,
@@ -129,6 +121,48 @@ async def update_my_email(
     return await _save_profile(user, db)
 
 
+@router.post(
+    "/me/event-submissions",
+    response_model=EventSubmissionCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_event_submission(
+    data: EventSubmissionCreate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    service = EventSubmissionService(db)
+    submission = await service.create_submission(user.id, data.model_dump())
+    return {
+        "message": "Заявка на добавление события отправлена на модерацию",
+        "submission": EventSubmissionRead.model_validate(submission),
+    }
+
+
+@router.get("/me/event-submissions", response_model=list[EventSubmissionRead])
+async def list_my_event_submissions(
+    status: str | None = Query(default=None),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    service = EventSubmissionService(db)
+    return [EventSubmissionRead.model_validate(item) for item in await service.list_for_user(user.id, status)]
+
+
+@router.get("/me/event-submissions/{submission_id}", response_model=EventSubmissionRead)
+async def get_my_event_submission(
+    submission_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    submission = await db.get(EventSubmission, submission_id)
+    if submission is None:
+        raise HTTPException(status_code=404, detail="Submission not found")
+    if submission.user_id != user.id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    return submission
+
+
 @router.get("/{user_id}", response_model=UserResponse)
 async def get_user(
     user_id: int,
@@ -138,16 +172,6 @@ async def get_user(
     user = await db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-
-    for field, value in data.model_dump(exclude_unset=True).items():
-        setattr(user, field, value)
-    try:
-        await db.commit()
-    except IntegrityError as exc:
-        await db.rollback()
-        raise HTTPException(status_code=409, detail="Email already exists") from exc
-    await db.refresh(user)
-    logger.info("User %s updated", user.id)
     return user
 
 

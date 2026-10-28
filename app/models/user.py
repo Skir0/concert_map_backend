@@ -9,7 +9,9 @@ from app.db.database import Base
 
 if TYPE_CHECKING:
     from app.models.application import Application
+    from app.models.event_submission import EventSubmission
     from app.models.rbac import Role
+    from app.models.user_experience_log import UserExperienceLog
 
 
 class User(Base):
@@ -22,9 +24,23 @@ class User(Base):
     city: Mapped[str | None] = mapped_column(Text, nullable=True)
     email: Mapped[str | None] = mapped_column(Text, nullable=True)
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    experience_points: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     applications: Mapped[list[Application]] = relationship(
         back_populates="user"
+    )
+    event_submissions: Mapped[list[EventSubmission]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        foreign_keys="EventSubmission.user_id",
+    )
+    reviewed_event_submissions: Mapped[list[EventSubmission]] = relationship(
+        foreign_keys="EventSubmission.reviewed_by_admin_id",
+        back_populates="reviewer",
+    )
+    experience_logs: Mapped[list[UserExperienceLog]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
     roles: Mapped[list[Role]] = relationship(
         secondary="user_roles", back_populates="users"

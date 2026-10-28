@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -9,6 +9,7 @@ from app.models.application import Application
 from app.models.group import Group
 from app.models.rbac import AdminAuditLog
 from app.models.user import User
+from app.models.event_submission import EventSubmission
 from app.schemas.admin import (
     AdminApplicationUpdate,
     AdminGroupDetail,
@@ -16,11 +17,86 @@ from app.schemas.admin import (
     AdminUserDetail,
 )
 from app.schemas.db_event import EventResponse
+from app.schemas.event_submission import EventSubmissionAdminRead, EventSubmissionReviewAction
 from app.schemas.group import ApplicationResponse, GroupResponse
 from app.schemas.user import UserResponse
+from app.services.event_submission import EventSubmissionService
 
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
+
+
+@router.get("/event-submissions", response_model=list[EventSubmissionAdminRead])
+async def list_event_submissions(
+    status: str | None = Query(default=None),
+    _: User = Depends(require_permission("events:manage")),
+    db: AsyncSession = Depends(get_db),
+):
+    service = EventSubmissionService(db)
+    submissions = await service.list_for_admin(status)
+    result = []
+    for submission in submissions:
+        user = await db.get(User, submission.user_id)
+        result.append(
+            EventSubmissionAdminRead(
+                **submission.__dict__,
+                user_email=user.email if user else None,
+                user_name=user.name if user else None,
+            )
+        )
+    return result
+
+
+@router.get("/event-submissions/{submission_id}", response_model=EventSubmissionAdminRead)
+async def get_event_submission_detail(
+    submission_id: int,
+    _: User = Depends(require_permission("events:manage")),
+    db: AsyncSession = Depends(get_db),
+):
+    submission = await db.get(EventSubmission, submission_id)
+    if submission is None:
+        raise HTTPException(status_code=404, detail="Submission not found")
+    user = await db.get(User, submission.user_id)
+    return EventSubmissionAdminRead(
+        **submission.__dict__,
+        user_email=user.email if user else None,
+        user_name=user.name if user else None,
+    )
+
+
+@router.patch("/event-submissions/{submission_id}/approve", response_model=EventSubmissionAdminRead)
+async def approve_event_submission(
+    submission_id: int,
+    admin: User = Depends(require_permission("events:manage")),
+    db: AsyncSession = Depends(get_db),
+):
+    service = EventSubmissionService(db)
+    submission = await service.approve_submission(admin, submission_id)
+    user = await db.get(User, submission.user_id)
+    return EventSubmissionAdminRead(
+        **submission.__dict__,
+        user_email=user.email if user else None,
+        user_name=user.name if user else None,
+    )
+
+
+@router.patch("/event-submissions/{submission_id}/reject", response_model=EventSubmissionAdminRead)
+async def reject_event_submission(
+    submission_id: int,
+    data: EventSubmissionReviewAction,
+    admin: User = Depends(require_permission("events:manage")),
+    db: AsyncSession = Depends(get_db),
+):
+    if data.action != "reject":
+        raise HTTPException(status_code=400, detail="Only reject action is supported by this endpoint")
+    service = EventSubmissionService(db)
+    submission = await service.reject_submission(admin, submission_id, data.rejection_reason or "Rejected by admin")
+    user = await db.get(User, submission.user_id)
+    return EventSubmissionAdminRead(
+        **submission.__dict__,
+        user_email=user.email if user else None,
+        user_name=user.name if user else None,
+    )
 
 
 @router.get("/users", response_model=list[UserResponse])
