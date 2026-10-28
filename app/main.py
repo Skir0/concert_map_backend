@@ -9,6 +9,7 @@ from app.models import User
 from app.models.rbac import Role, user_roles
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.logging import TRACE, configure_logging
 
@@ -34,8 +35,57 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="ConcertMap API",
+    description=(
+        "Backend API сервиса ConcertMap для поиска событий, управления группами "
+        "и синхронизации данных с KudaGo."
+    ),
     version="1.0.0",
     lifespan=lifespan,
+    openapi_url="/openapi.json",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_tags=[
+        {
+            "name": "Auth",
+            "description": "Регистрация, вход и завершение cookie-сессии.",
+        },
+        {
+            "name": "Frontend Events",
+            "description": "События и города для клиентского приложения.",
+        },
+        {
+            "name": "DB Events",
+            "description": "События, сохранённые в локальной базе данных.",
+        },
+        {
+            "name": "KudaGo Events",
+            "description": "Прокси-доступ к событиям внешнего API KudaGo.",
+        },
+        {
+            "name": "DB Groups",
+            "description": "Создание групп и присоединение к ним.",
+        },
+        {
+            "name": "Users",
+            "description": "Профили пользователей и личный кабинет.",
+        },
+        {
+            "name": "Admin",
+            "description": "Операции администратора, защищённые RBAC.",
+        },
+        {
+            "name": "Sync",
+            "description": "Синхронизация событий из KudaGo.",
+        },
+    ],
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -62,6 +112,8 @@ async def log_requests(request: Request, call_next):
         request.method, request.url.path, response.status_code, monotonic() - started,
     )
     return response
+
+
 @app.on_event("startup")
 async def bootstrap_admin_role() -> None:
     """Promote an already registered account configured by ADMIN_EMAIL."""
