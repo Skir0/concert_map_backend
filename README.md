@@ -441,3 +441,71 @@ curl http://100.x.x.x:8000/health
 ```
 
 Это рабочая и кроссплатформенная схема, подходящая для разработки, отладки и демонстрации в рамках учебной команды.
+
+### Модерация предложений событий
+
+Основная идея:
+
+- пользователь отправляет `POST /api/users/me/event-submissions` с данными события;
+- заявка сохраняется в отдельную таблицу `event_submissions` и остаётся в статусе `pending`;
+- администратор может просматривать список и детали через `/api/admin/event-submissions`;
+- администратор принимает решение через `PATCH /api/admin/event-submissions/{id}/approve` или `/reject`;
+- при одобрении запись переносится в `events`, а пользователю начисляется XP;
+- при отклонении запись сохраняется как `rejected` с причиной отказа и не попадает в каталог событий.
+
+Правила валидации:
+
+- дата события должна быть в будущем;
+- URL сайта/изображения, если передан, должен быть корректным http(s) URL;
+- система запрещает создание заявки, если в БД уже есть похожее событие;
+- пользователь не может отправить более 5 заявок в день;
+- минимальный корректный набор: `title`, `starts_at`, `venue_name` и `website_url`.
+
+Схема хранения XP:
+
+- `users.experience_points` хранит текущий баланс;
+- `user_experience_logs` хранит аудит истории начислений и списаний.
+
+Административный доступ:
+
+- для просмотра/модерации заявок используется разрешение `events:manage`.
+- Telegram-бот может быть подключён как внешний канал уведомлений, но не заменяет таблицу moderation-очереди и не является источником истины.
+
+#### Новые endpoints
+
+| Метод | Путь | Описание |
+| --- | --- | --- |
+| `POST` | `/api/users/me/event-submissions` | Создать заявку на добавление события. Возвращает подтверждение и созданную запись. |
+| `GET` | `/api/users/me/event-submissions` | Список своих заявок текущего пользователя, с фильтром по `status` по желанию. |
+| `GET` | `/api/users/me/event-submissions/{submission_id}` | Детали своей заявки. |
+| `GET` | `/api/admin/event-submissions` | Список заявок для модерации, фильтр `status` optional. |
+| `GET` | `/api/admin/event-submissions/{submission_id}` | Детали заявки и данные пользователя. |
+| `PATCH` | `/api/admin/event-submissions/{submission_id}/approve` | Одобрить заявку, создать `Event`, начислить опыт. |
+| `PATCH` | `/api/admin/event-submissions/{submission_id}/reject` | Отклонить заявку с причиной. |
+
+#### Новые модели и таблицы
+
+- `EventSubmission` — очередь модерации пользовательских предложений;
+- `SubmissionStatus` — enum `pending | approved | rejected`;
+- `UserExperienceLog` — журнал начислений XP;
+- `users.experience_points` — текущий баланс XP.
+
+#### Поля заявки
+
+`EventSubmissionCreate` принимает:
+
+- `title`
+- `description` (необязательно)
+- `starts_at`
+- `ends_at` (необязательно)
+- `city` (необязательно)
+- `venue_name`
+- `venue_address` (необязательно)
+- `latitude` / `longitude` (необязательно)
+- `website_url`
+- `image_url` (необязательно)
+- `organizer_name` / `artist_name` (необязательно)
+- `source_type` (`site`, `telegram`, `manual`, `api`)
+
+Отдельный словарь правил валидации хранится в `app/schemas/event_submission.py` и сервисе `app/services/event_submission.py`.
+

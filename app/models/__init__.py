@@ -1,8 +1,22 @@
 from app.models.event import Event
+from app.models.event_submission import EventSubmission, SubmissionStatus
 from app.models.application import Application
 from app.models.group import Group
 from app.models.user import User
+from app.models.user_experience_log import UserExperienceLog
 from app.models.sync_run import SyncRun
 from app.models.rbac import AdminAuditLog, Permission, Role
 
-__all__ = ["Event", "Group", "Application", "User", "SyncRun", "Role", "Permission", "AdminAuditLog"]
+__all__ = [
+    "Event",
+    "EventSubmission",
+    "SubmissionStatus",
+    "Group",
+    "Application",
+    "User",
+    "UserExperienceLog",
+    "SyncRun",
+    "Role",
+    "Permission",
+    "AdminAuditLog",
+]
