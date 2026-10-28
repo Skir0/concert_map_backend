@@ -9,6 +9,7 @@ from app.models import User
 from app.models.rbac import Role, user_roles
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.logging import TRACE, configure_logging
 
@@ -79,6 +80,14 @@ app = FastAPI(
     ],
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
@@ -103,6 +112,8 @@ async def log_requests(request: Request, call_next):
         request.method, request.url.path, response.status_code, monotonic() - started,
     )
     return response
+
+
 @app.on_event("startup")
 async def bootstrap_admin_role() -> None:
     """Promote an already registered account configured by ADMIN_EMAIL."""
