@@ -63,6 +63,14 @@ class FrontendEventsResponse(BaseModel):
     events: list[FrontendEventResponse]
 
 
+class SocialPostResponse(BaseModel):
+    id: int
+    platform: str
+    title: str
+    url: str
+    published_at: datetime
+
+
 class CityCount(BaseModel):
     """Город и число событий в нём (для фильтров карты)."""
 

@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 import app.api.events as events_module
+import app.api.db_events as db_events_module
 from app.main import app
 from app.models.event import Event
 
@@ -118,6 +119,52 @@ async def test_events_detail_endpoint_returns_404_when_missing(monkeypatch):
         response = await client.get("/api/events/999999")
 
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_event_posts_endpoint_returns_saved_social_posts(monkeypatch):
+    published_at = datetime(2026, 10, 29, 18, 30, tzinfo=timezone.utc)
+    captured = {}
+
+    async def fake_get_event_posts(self, event_id, limit=50, offset=0):
+        captured.update(event_id=event_id, limit=limit, offset=offset)
+        return [
+            {
+                "id": 17,
+                "platform": "telegram",
+                "title": "Новая публикация артиста",
+                "url": "https://t.me/artist/123",
+                "published_at": published_at,
+            }
+        ]
+
+    monkeypatch.setattr(
+        db_events_module.EventService,
+        "get_event_posts",
+        fake_get_event_posts,
+    )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+    ) as client:
+        response = await client.get(
+            "/api/db/events/7/posts",
+            params={"limit": 10, "offset": 5},
+        )
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "id": 17,
+            "platform": "telegram",
+            "title": "Новая публикация артиста",
+            "url": "https://t.me/artist/123",
+            "published_at": "2026-10-29T18:30:00Z",
+        }
+    ]
+    assert captured == {"event_id": 7, "limit": 10, "offset": 5}
 
 
 @pytest.mark.asyncio

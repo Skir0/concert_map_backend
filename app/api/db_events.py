@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
-from app.schemas.db_event import EventResponse
+from app.schemas.db_event import EventResponse, SocialPostResponse
 from app.services.events import EventService
 
 
@@ -81,3 +81,18 @@ async def get_event(
 
     logger.info("GET /api/db/events/%s completed", event_id)
     return event
+
+
+@router.get("/{event_id}/posts", response_model=list[SocialPostResponse])
+async def get_event_posts(
+    event_id: int,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
+    """Отдаёт публикации соцсетей, сохранённые для события."""
+    return await EventService(db).get_event_posts(
+        event_id=event_id,
+        limit=limit,
+        offset=offset,
+    )

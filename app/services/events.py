@@ -2,7 +2,7 @@ from calendar import monthrange
 from datetime import datetime, timezone
 import logging
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
@@ -152,6 +152,29 @@ class EventService:
         if event is None:
             logger.warning("Event %s not found", event_id)
         return event
+
+    async def get_event_posts(
+        self,
+        event_id: int,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[dict[str, object]]:
+        query = text(
+            """
+            SELECT p.id, s.platform, p.title, p.url,
+                COALESCE(p.published_at, p.posted_at) AS published_at
+            FROM social_posts p
+            JOIN artist_social_sources s ON s.id = p.source_id
+            WHERE s.event_id = :event_id
+            ORDER BY COALESCE(p.published_at, p.posted_at) DESC, p.id DESC
+            LIMIT :limit OFFSET :offset
+            """
+        )
+        result = await self.db.execute(
+            query,
+            {"event_id": event_id, "limit": limit, "offset": offset},
+        )
+        return [dict(row) for row in result.mappings().all()]
 
 
 def add_three_months(value: datetime) -> datetime:
