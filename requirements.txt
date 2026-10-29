@@ -3,6 +3,7 @@ uvicorn[standard]
 
 sqlalchemy
 asyncpg
+psycopg2-binary
 greenlet
 
 alembic
@@ -10,6 +11,8 @@ alembic
 pydantic
 pydantic-settings
 email-validator
+fastapi-mail
+itsdangerous
 PyJWT
 pwdlib[argon2]
 

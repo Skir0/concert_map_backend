@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from itsdangerous import BadSignature, SignatureExpired
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -7,6 +8,7 @@ from app.db.database import get_db
 from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest, UserResponse
 from app.services.auth import COOKIE_NAME, authenticate_user, create_access_token, register_user
+from app.services.email_verification import send_verification_email, serializer
 
 
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
@@ -16,8 +18,30 @@ router = APIRouter(prefix="/api/auth", tags=["Auth"])
 async def register(data: RegisterRequest, db: AsyncSession = Depends(get_db)):
     user = await register_user(db, data)
     if user is None:
-        raise HTTPException(status_code=409, detail="Email already registered")
+        user = await authenticate_user(db, data.email, data.password)
+        if user is None or user.virify:
+            raise HTTPException(status_code=409, detail="Email already registered")
+    await send_verification_email(user)
     return user
+
+
+@router.get("/verify-email")
+async def verify_email(token: str, db: AsyncSession = Depends(get_db)):
+    try:
+        user_id = serializer.loads(token, max_age=3600)
+    except SignatureExpired:
+        raise HTTPException(status_code=400, detail="Link expired. Register again.")
+    except BadSignature:
+        raise HTTPException(status_code=400, detail="Invalid verification token")
+
+    user = await db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=400, detail="User not found. Register again.")
+    if user.virify:
+        raise HTTPException(status_code=409, detail="Email already confirmed")
+    user.virify = True
+    await db.commit()
+    return {"message": "Email подтверждён. Теперь можно войти."}
 
 
 @router.post("/login", response_model=UserResponse)
@@ -25,9 +49,11 @@ async def login(data: LoginRequest, response: Response, db: AsyncSession = Depen
     user = await authenticate_user(db, data.email, data.password)
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    if not user.virify:
+        raise HTTPException(status_code=403, detail="Confirm your email first")
     response.set_cookie(
         key=COOKIE_NAME,
-        value=create_access_token(user.id),
+        value=create_access_token(user.id, user.auth_version),
         max_age=settings.access_token_expire_minutes * 60,
         httponly=True,
         secure=settings.auth_cookie_secure,

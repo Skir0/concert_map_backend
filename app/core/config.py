@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     jwt_secret_key: SecretStr = Field(min_length=32)
     access_token_expire_minutes: int = Field(default=60, gt=0)
     auth_cookie_secure: bool = True
+    base_url: str = "http://localhost:8000"
+    mail_username: str = ""
+    mail_password: SecretStr = SecretStr("")
     admin_email: str | None = None
     telegram_group_service_url: str | None = None
     telegram_group_service_token: SecretStr | None = None

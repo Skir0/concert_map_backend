@@ -49,6 +49,12 @@ async def get_current_user(
     if user is None or not user.email or not user.password_hash:
         logger.warning("Authentication cookie rejected: user unavailable")
         raise unauthorized
+    if not user.virify:
+        raise HTTPException(status_code=403, detail="Confirm your email first")
+    # Cookies issued before this migration belong to version zero.
+    version = payload.get("auth_version", 0)
+    if type(version) is not int or version != user.auth_version:
+        raise unauthorized
     return user
 
 

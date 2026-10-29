@@ -51,11 +51,29 @@ Content-Type: application/json
 
 {"city": "Брест"}
 
-### Update email (cookie from login; subsequent logins use the new email)
-PATCH {{baseUrl}}/api/users/me/email
+### Request email change (cookie from login; link is sent to the new address)
+POST {{baseUrl}}/api/auth/change-email/request
 Content-Type: application/json
 
-{"email": "nikita.new@example.com"}
+{"current_password": "example-password", "new_email": "nikita.new@example.com"}
+
+### Request password change (cookie from login)
+POST {{baseUrl}}/api/auth/change-password/request
+Content-Type: application/json
+
+{"current_password": "example-password"}
+
+### Confirm email change (paste token from the email link)
+POST {{baseUrl}}/api/auth/change-email/confirm
+Content-Type: application/json
+
+{"token": "paste-token-here"}
+
+### Confirm password change (all existing sessions will be invalidated)
+POST {{baseUrl}}/api/auth/change-password/confirm
+Content-Type: application/json
+
+{"token": "paste-token-here", "new_password": "new-example-password"}
 
 ### Create a group (cookie from login; no user ID in the body)
 POST {{baseUrl}}/api/db/groups/

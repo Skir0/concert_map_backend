@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import os
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import httpx
@@ -18,10 +19,18 @@ from app.api.groups import get_telegram_group_service
 from app.main import app
 from app.models import Event
 from app.services.telegram_groups import TelegramGroupResult
+from app.services.email_verification import serializer
+
+
+@pytest.fixture
+def verification_mail(monkeypatch):
+    send = AsyncMock()
+    monkeypatch.setattr("app.api.auth.send_verification_email", send)
+    return send
 
 
 @pytest_asyncio.fixture
-async def database_client():
+async def database_client(verification_mail):
     url = os.getenv("TEST_DATABASE_URL")
     if not url:
         pytest.skip("Set TEST_DATABASE_URL to a PostgreSQL test database")
@@ -75,6 +84,10 @@ async def registered_database_client(database_client):
             })
             assert response.status_code == 201
             assert response.json()["id"] == user_id
+            response = await client.get("/api/auth/verify-email", params={
+                "token": serializer.dumps(user_id),
+            })
+            assert response.status_code == 200
         yield client, sessions
     finally:
         app.dependency_overrides.pop(get_telegram_group_service, None)

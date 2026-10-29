@@ -21,7 +21,7 @@ async def test_migration_preserves_users_links_and_allocates_new_ids(database_cl
     async with sessions.begin() as session:
         connection = await session.connection()
         await connection.run_sync(run_migration, "downgrade")
-        await session.execute(text("INSERT INTO users (id, nickname, city) VALUES (42, 'Legacy', 'Минск')"))
+        await session.execute(text("INSERT INTO users (id, nickname, city, experience_points) VALUES (42, 'Legacy', 'Минск', 0)"))
         await session.execute(text("INSERT INTO applications (event_id, user_id) VALUES (1, 42)"))
         await connection.run_sync(run_migration, "upgrade")
         user = (await session.execute(text("SELECT * FROM users WHERE id = 42"))).mappings().one()
@@ -33,8 +33,8 @@ async def test_migration_preserves_users_links_and_allocates_new_ids(database_cl
         assert "nickname" not in user and "telegram_url" not in user
         assert await session.scalar(text("SELECT user_id FROM applications")) == 42
         assert await session.scalar(text("""
-            INSERT INTO users (name, age, city, email, password_hash)
-            VALUES ('New', 25, 'Минск', 'new@example.com', 'hash') RETURNING id
+            INSERT INTO users (name, age, city, email, password_hash, experience_points)
+            VALUES ('New', 25, 'Минск', 'new@example.com', 'hash', 0) RETURNING id
         """)) == 43
         columns = await connection.run_sync(lambda c: inspect(c).get_columns("users"))
         assert isinstance(next(c for c in columns if c["name"] == "id")["type"], INTEGER)
@@ -50,7 +50,7 @@ async def test_migration_empty_table_starts_ids_at_one(database_client):
         connection = await session.connection()
         await connection.run_sync(run_migration, "downgrade")
         await connection.run_sync(run_migration, "upgrade")
-        assert await session.scalar(text("INSERT INTO users (name) VALUES ('New') RETURNING id")) == 1
+        assert await session.scalar(text("INSERT INTO users (name, experience_points) VALUES ('New', 0) RETURNING id")) == 1
 
 
 @pytest.mark.asyncio
@@ -59,7 +59,7 @@ async def test_migration_rejects_incompatible_ids_without_losing_data(database_c
     async with sessions.begin() as session:
         connection = await session.connection()
         await connection.run_sync(run_migration, "downgrade")
-        await session.execute(text("INSERT INTO users (id, nickname) VALUES (3000000000, 'Legacy')"))
+        await session.execute(text("INSERT INTO users (id, nickname, experience_points) VALUES (3000000000, 'Legacy', 0)"))
         with pytest.raises(DBAPIError, match="Existing users.id"):
             async with connection.begin_nested():
                 await connection.run_sync(run_migration, "upgrade")

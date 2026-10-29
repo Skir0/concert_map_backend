@@ -5,6 +5,7 @@ import pytest_asyncio
 from app.main import app
 from app.models import User
 from app.services.auth import COOKIE_NAME
+from app.services.email_verification import serializer
 
 
 PROFILE = {
@@ -24,6 +25,10 @@ async def profile_client(database_client):
     })
     assert response.status_code == 201
     profile = response.json()
+    assert (await client.get("/api/auth/verify-email", params={
+        "token": serializer.dumps(profile["id"]),
+    })).status_code == 200
+    profile["virify"] = True
     response = await client.post("/api/auth/login", json={
         "email": PROFILE["email"], "password": PASSWORD,
     })
@@ -36,7 +41,6 @@ async def profile_client(database_client):
     ("name", "  Новое имя  ", "Новое имя"),
     ("age", 30, 30),
     ("city", "  Брест  ", "Брест"),
-    ("email", "  NEW@EXAMPLE.COM  ", "new@example.com"),
 ])
 async def test_update_only_current_user_field(profile_client, field, value, expected):
     client, sessions, profile = profile_client
@@ -60,7 +64,7 @@ async def test_update_only_current_user_field(profile_client, field, value, expe
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("field", PROFILE)
+@pytest.mark.parametrize("field", ["name", "age", "city"])
 async def test_profile_requires_cookie(field):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://test") as client:
         for cookies in ({}, {"Cookie": f"{COOKIE_NAME}=invalid-token"}):
@@ -71,7 +75,7 @@ async def test_profile_requires_cookie(field):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("field", PROFILE)
+@pytest.mark.parametrize("field", ["name", "age", "city"])
 @pytest.mark.parametrize("invalid_body", ["missing", "null", "extra", "user_id"])
 async def test_profile_rejects_invalid_body(profile_client, field, invalid_body):
     client, _, profile = profile_client
@@ -88,7 +92,7 @@ async def test_profile_rejects_invalid_body(profile_client, field, invalid_body)
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("field,value", [
-    ("name", "  "), ("city", "  "), ("email", "not-an-email"),
+    ("name", "  "), ("city", "  "),
     ("age", 0), ("age", -1), ("age", 25.5), ("age", True),
     ("age", "25"), ("age", 2147483648),
 ])
@@ -100,32 +104,8 @@ async def test_profile_rejects_invalid_values(profile_client, field, value):
 
 
 @pytest.mark.asyncio
-async def test_email_conflict_preserves_profile(profile_client):
+async def test_direct_email_change_is_disabled(profile_client):
     client, _, profile = profile_client
-    response = await client.post("/api/auth/register", json={
-        **PROFILE, "email": "other@example.com", "password": PASSWORD,
-    })
-    assert response.status_code == 201
-    response = await client.patch("/api/users/me/email", json={"email": "OTHER@EXAMPLE.COM"})
-    assert response.status_code == 409
+    response = await client.patch("/api/users/me/email", json={"email": "new@example.com"})
+    assert response.status_code in (404, 405)
     assert (await client.get("/api/auth/me")).json() == profile
-    # A rejected update must not prevent subsequent updates.
-    response = await client.patch("/api/users/me/email", json={"email": "new@example.com"})
-    assert response.status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_email_change_updates_login(profile_client):
-    client, _, profile = profile_client
-    response = await client.patch("/api/users/me/email", json={"email": "new@example.com"})
-    assert response.status_code == 200
-    await client.post("/api/auth/logout")
-    response = await client.post("/api/auth/login", json={
-        "email": PROFILE["email"], "password": PASSWORD,
-    })
-    assert response.status_code == 401
-    response = await client.post("/api/auth/login", json={
-        "email": "NEW@EXAMPLE.COM", "password": PASSWORD,
-    })
-    assert response.status_code == 200
-    assert response.json() == {**profile, "email": "new@example.com"}

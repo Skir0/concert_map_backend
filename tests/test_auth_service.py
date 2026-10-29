@@ -23,7 +23,7 @@ async def test_register_user_hashes_password_and_handles_duplicate(duplicate, ca
     result = await auth.register_user(db, data)
 
     assert result is db.scalar.return_value
-    values = db.scalar.call_args.args[0].compile().params
+    values = db.scalar.call_args_list[0].args[0].compile().params
     assert values["email"] == "user@example.com"
     assert values["name"] == "User"
     assert values["city"] == "Minsk"

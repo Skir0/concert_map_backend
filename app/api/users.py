@@ -15,7 +15,7 @@ from app.models.user import User
 from app.schemas.db_event import EventResponse
 from app.schemas.event_submission import EventSubmissionCreate, EventSubmissionCreateResponse, EventSubmissionRead
 from app.schemas.group import GroupResponse
-from app.schemas.user import UserAgeUpdate, UserCityUpdate, UserEmailUpdate, UserNameUpdate, UserResponse
+from app.schemas.user import UserAgeUpdate, UserCityUpdate, UserNameUpdate, UserResponse
 from app.services.event_submission import EventSubmissionService
 
 
@@ -108,16 +108,6 @@ async def update_my_city(
     db: AsyncSession = Depends(get_db),
 ):
     user.city = data.city
-    return await _save_profile(user, db)
-
-
-@router.patch("/me/email", response_model=UserResponse)
-async def update_my_email(
-    data: UserEmailUpdate,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    user.email = data.email
     return await _save_profile(user, db)
 
 
