@@ -20,6 +20,7 @@ from app.api.db_events import router as db_events_router
 from app.api.kudago_events import router as kudago_events_router
 from app.api.sync import router as sync_router
 from app.api.auth import router as auth_router
+from app.api.account_changes import router as account_changes_router
 from app.api.groups import router as groups_router
 from app.api.users import router as users_router
 from app.api.admin import router as admin_router
@@ -151,6 +152,7 @@ app.include_router(kudago_events_router)
 app.include_router(db_events_router)
 app.include_router(sync_router)
 app.include_router(auth_router)
+app.include_router(account_changes_router)
 app.include_router(groups_router)
 app.include_router(users_router)
 app.include_router(admin_router)

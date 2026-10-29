@@ -88,3 +88,4 @@ class UserResponse(BaseModel):
     age: int | None
     city: str | None
     email: str | None
+    virify: bool

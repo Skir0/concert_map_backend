@@ -22,12 +22,13 @@ DUMMY_PASSWORD_HASH = password_hasher.hash("not-a-user-password")
 logger = logging.getLogger(__name__)
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: int, auth_version: int = 0) -> str:
     logger.debug("Creating access token for user %s", user_id)
     now = datetime.now(timezone.utc)
     return jwt.encode(
         {
             "sub": str(user_id),
+            "auth_version": auth_version,
             "iat": now,
             "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
         },

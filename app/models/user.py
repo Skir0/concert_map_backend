@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Integer, Text, UniqueConstraint
+from sqlalchemy import Integer, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -24,6 +24,8 @@ class User(Base):
     city: Mapped[str | None] = mapped_column(Text, nullable=True)
     email: Mapped[str | None] = mapped_column(Text, nullable=True)
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    virify: Mapped[bool] = mapped_column(default=False, server_default=false())
+    auth_version: Mapped[int] = mapped_column(default=0, server_default="0")
     experience_points: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     applications: Mapped[list[Application]] = relationship(

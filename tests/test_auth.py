@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.main import app
 from app.models import User
 from app.services.auth import COOKIE_NAME, JWT_ALGORITHM, create_access_token, password_hasher
+from app.services.email_verification import serializer
 
 
 REGISTRATION = {
@@ -26,13 +27,21 @@ async def test_register_login_me_logout(database_client):
     client, sessions = database_client
     response = await client.post("/api/auth/register", json=REGISTRATION)
     assert response.status_code == 201
-    profile = {"id": 1, **{k: v for k, v in REGISTRATION.items() if k != "password"}}
+    profile = {"id": 1, "virify": False, **{k: v for k, v in REGISTRATION.items() if k != "password"}}
     assert response.json() == profile
     assert COOKIE_NAME not in client.cookies
     async with sessions() as session:
         user = await session.get(User, 1)
         assert user.password_hash != REGISTRATION["password"]
         assert password_hasher.verify(REGISTRATION["password"], user.password_hash)
+
+    response = await client.post("/api/auth/login", json={
+        "email": REGISTRATION["email"], "password": REGISTRATION["password"],
+    })
+    assert response.status_code == 403
+    assert COOKIE_NAME not in client.cookies
+    assert (await client.get("/api/auth/verify-email", params={"token": serializer.dumps(1)})).status_code == 200
+    profile["virify"] = True
 
     response = await client.post("/api/auth/login", json={
         "email": REGISTRATION["email"], "password": REGISTRATION["password"],
@@ -65,6 +74,8 @@ async def test_email_normalization_and_duplicate_registration(database_client):
     assert response.json()["email"] == REGISTRATION["email"]
     assert response.json()["name"] == "Никита"
     assert response.json()["city"] == "Минск"
+    assert (await client.post("/api/auth/register", json=REGISTRATION)).status_code == 201
+    assert (await client.get("/api/auth/verify-email", params={"token": serializer.dumps(1)})).status_code == 200
     assert (await client.post("/api/auth/register", json=REGISTRATION)).status_code == 409
     response = await client.post("/api/auth/login", json={
         "email": "NIKITA@example.com", "password": REGISTRATION["password"],
@@ -80,7 +91,7 @@ async def test_concurrent_registration_keeps_one_user(database_client):
     responses = await asyncio.gather(*[
         client.post("/api/auth/register", json=REGISTRATION) for _ in range(2)
     ])
-    assert sorted(response.status_code for response in responses) == [201, 409]
+    assert [response.status_code for response in responses] == [201, 201]
     async with sessions() as session:
         assert await session.scalar(select(func.count()).select_from(User)) == 1
 
@@ -110,7 +121,7 @@ async def test_registration_requires_all_fields(field):
 @pytest.mark.parametrize("fields", [
     {"name": "  "}, {"city": "  "}, {"age": 0}, {"age": -1}, {"age": 25.5},
     {"age": True}, {"age": 2147483648}, {"email": "not-an-email"}, {"password": ""},
-    {"id": 99}, {"password_hash": "client-hash"},
+    {"id": 99}, {"password_hash": "client-hash"}, {"virify": True},
 ])
 async def test_registration_rejects_invalid_fields(fields):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://test") as client:
@@ -184,6 +195,7 @@ async def test_local_http_cookie_setting(database_client, monkeypatch):
     client, _ = database_client
     monkeypatch.setattr(settings, "auth_cookie_secure", False)
     await client.post("/api/auth/register", json=REGISTRATION)
+    assert (await client.get("/api/auth/verify-email", params={"token": serializer.dumps(1)})).status_code == 200
     response = await client.post("/api/auth/login", json={
         "email": REGISTRATION["email"], "password": REGISTRATION["password"],
     })

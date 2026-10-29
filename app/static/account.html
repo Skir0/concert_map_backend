@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Настройки аккаунта — ConcertMap</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f6f8; color: #20242c; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 520px; margin: 48px auto; padding: 0 20px; }
+    header { margin-bottom: 24px; }
+    .brand { color: #465775; font-size: 14px; font-weight: 650; }
+    h1 { font-size: 28px; line-height: 1.2; margin: 10px 0; }
+    h2 { font-size: 20px; margin: 0 0 12px; }
+    p { margin: 8px 0 18px; }
+    section { background: white; border: 1px solid #dce0e7; border-radius: 12px; padding: 24px; margin: 16px 0; }
+    label { display: block; margin: 14px 0; font-size: 14px; font-weight: 600; }
+    input { display: block; width: 100%; padding: 11px 12px; border: 1px solid #929aa9; border-radius: 6px; margin-top: 6px; font: inherit; }
+    button { padding: 11px 16px; border: 0; border-radius: 6px; background: #254ac7; color: white; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    :focus-visible { outline: 3px solid #7095ff; outline-offset: 3px; }
+    .secondary { background: #e9edf5; color: #20242c; }
+    .muted { color: #555e6e; font-size: 14px; }
+    #message { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #message:not(:empty) { background: #eaf1ff; border-radius: 8px; padding: 16px; }
+    #message.error { background: #fff0f0; color: #8e2525; }
+    #identity { overflow-wrap: anywhere; }
+    a { color: #254ac7; }
+    [hidden] { display: none !important; }
+    @media (max-width: 480px) { main { margin-top: 24px; } section { padding: 20px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header><div class="brand">ConcertMap</div><h1 id="title">Настройки аккаунта</h1></header>
+  <p id="message" role="status" aria-live="polite"></p>
+  <section id="login-section" hidden>
+    <h2>Войти</h2>
+    <p class="muted">Используйте аккаунт с подтверждённой почтой.</p>
+    <form id="login-form">
+      <label>Email<input name="email" type="email" autocomplete="username" required></label>
+      <label>Пароль<input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+      <button type="submit">Войти</button>
+    </form>
+  </section>
+  <div id="settings" hidden>
+    <p id="identity"></p><button id="logout" class="secondary" type="button">Выйти</button>
+    <section>
+      <h2>Сменить почту</h2>
+      <p class="muted">Отправим ссылку на новый адрес. До подтверждения прежний email продолжит работать.</p>
+      <form id="email-form">
+        <label>Новый email<input name="new_email" type="email" autocomplete="email" required></label>
+        <label>Текущий пароль<input name="current_password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+        <button type="submit">Отправить подтверждение</button>
+      </form>
+    </section>
+    <section>
+      <h2>Сменить пароль</h2>
+      <p class="muted">Отправим ссылку на вашу почту. Новый пароль вы зададите после перехода по ссылке.</p>
+      <form id="password-form">
+        <label>Текущий пароль<input name="current_password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+        <button type="submit">Отправить ссылку</button>
+      </form>
+    </section>
+  </div>
+  <section id="confirmation" hidden>
+    <p id="confirmation-help"></p>
+    <form id="confirm-form">
+      <div id="new-password-fields" hidden>
+        <label>Новый пароль<input id="new-password" name="new_password" type="password" autocomplete="new-password" maxlength="1024"></label>
+        <label>Повторите новый пароль<input id="repeat-password" type="password" autocomplete="new-password" maxlength="1024"></label>
+      </div>
+      <button id="confirm-button" type="submit">Подтвердить смену почты</button>
+    </form>
+  </section>
+  <p id="back" hidden><a href="/account">Вернуться ко входу</a></p>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const kind = location.pathname.endsWith('/change-email') ? 'email' :
+               location.pathname.endsWith('/change-password') ? 'password' : null;
+  let token = new URLSearchParams(location.hash.slice(1)).get('token');
+  if (location.hash) history.replaceState(null, '', location.pathname);
+
+  function message(text, error = false) {
+    $('message').textContent = text;
+    $('message').classList.toggle('error', error);
+  }
+  async function api(path, body) {
+    const response = await fetch(path, {
+      method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin',
+      headers: body === undefined ? {} : {'Content-Type': 'application/json'},
+      body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store'
+    });
+    const data = response.status === 204 ? {} : await response.json();
+    if (!response.ok) {
+      const error = new Error(typeof data.detail === 'string' ? data.detail : 'Проверьте заполненные поля.');
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+  function bindForm(id, action) {
+    $(id).addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = event.target.querySelector('button');
+      button.disabled = true;
+      message('');
+      try { await action(Object.fromEntries(new FormData(event.target))); }
+      catch (error) { message(error instanceof TypeError ? 'Нет связи с сервером. Попробуйте ещё раз.' : error.message, true); }
+      finally { button.disabled = false; }
+    });
+  }
+  async function showAccount() {
+    try {
+      const user = await api('/api/auth/me');
+      $('identity').textContent = 'Вы вошли как ' + user.email;
+      $('settings').hidden = false;
+      $('login-section').hidden = true;
+    } catch (error) {
+      $('settings').hidden = true;
+      $('login-section').hidden = false;
+      if (error.status !== 401) message(error.message, true);
+    }
+  }
+  bindForm('login-form', async data => {
+    await api('/api/auth/login', data);
+    $('login-form').reset();
+    await showAccount();
+  });
+  $('logout').addEventListener('click', async () => {
+    try { await api('/api/auth/logout', {}); message(''); await showAccount(); }
+    catch { message('Не удалось выйти. Попробуйте ещё раз.', true); }
+  });
+  for (const operation of ['email', 'password']) {
+    bindForm(operation + '-form', async data => {
+      const result = await api('/api/auth/change-' + operation + '/request', data);
+      $(operation + '-form').reset();
+      message(result.message);
+    });
+  }
+  bindForm('confirm-form', async data => {
+    if (!token) throw new Error('Откройте ссылку из письма.');
+    if (kind === 'password' && data.new_password !== $('repeat-password').value)
+      throw new Error('Пароли не совпадают.');
+    const body = kind === 'password' ? {token, new_password: data.new_password} : {token};
+    const result = await api('/api/auth/change-' + kind + '/confirm', body);
+    token = null;
+    $('confirm-form').reset();
+    $('confirmation').hidden = true;
+    message(result.message);
+  });
+  if (kind) {
+    $('back').hidden = false;
+    $('title').textContent = kind === 'email' ? 'Подтвердить новый email' : 'Задать новый пароль';
+    if (token) {
+      $('confirmation').hidden = false;
+      $('confirmation-help').textContent = 'После подтверждения все сессии завершатся. Нужно будет войти заново.';
+      if (kind === 'password') {
+        $('new-password-fields').hidden = false;
+        $('new-password').required = $('repeat-password').required = true;
+        $('confirm-button').textContent = 'Сохранить новый пароль';
+      }
+    } else message('В ссылке нет токена. Откройте ссылку из письма ещё раз.', true);
+  } else showAccount();
+</script>
+</body>
+</html>
