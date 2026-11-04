@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.db.database import get_db
 from app.models.user import User
-from app.models.rbac import Permission, Role, role_permissions, user_roles
+from app.models.rbac import Permission, Role, event_admin_events, role_permissions, user_roles
 from app.services.auth import COOKIE_NAME, JWT_ALGORITHM
 
 
@@ -51,10 +51,54 @@ async def get_current_user(
         raise unauthorized
     if not user.virify:
         raise HTTPException(status_code=403, detail="Confirm your email first")
-    # Cookies issued before this migration belong to version zero.
     version = payload.get("auth_version", 0)
     if type(version) is not int or version != user.auth_version:
         raise unauthorized
+    return user
+
+
+async def _user_has_any_role(db: AsyncSession, user_id: int, role_names: tuple[str, ...]) -> bool:
+    role_id = await db.scalar(
+        select(Role.id)
+        .join(user_roles, user_roles.c.role_id == Role.id)
+        .where(user_roles.c.user_id == user_id, Role.name.in_(role_names))
+        .limit(1)
+    )
+    return role_id is not None
+
+
+async def user_can_manage_event(user: User, event_id: int, db: AsyncSession) -> bool:
+    if await _user_has_any_role(db, user.id, ("admin",)):
+        return True
+
+    assignment = await db.scalar(
+        select(event_admin_events.c.user_id)
+        .where(
+            event_admin_events.c.user_id == user.id,
+            event_admin_events.c.event_id == event_id,
+        )
+        .limit(1)
+    )
+    return assignment is not None
+
+
+async def require_event_admin(
+    event_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    if not await user_can_manage_event(user, event_id, db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
+    return user
+
+
+async def require_event_admin_for_event(
+    event_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    if not await user_can_manage_event(user, event_id, db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
     return user
 
 
@@ -74,3 +118,21 @@ def require_permission(permission_code: str):
         return user
 
     return dependency
+
+
+def require_any_role(*role_names: str):
+    roles = tuple({name.strip() for name in role_names if name and name.strip()})
+    if not roles:
+        raise ValueError("At least one role must be provided")
+
+    async def dependency(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> User:
+        if not await _user_has_any_role(db, user.id, roles):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient role")
+        return user
+
+    return dependency
+
+
+def require_role(role_name: str):
+    return require_any_role(role_name)
+

@@ -2,6 +2,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from typing_extensions import Self
+from datetime import datetime
 
 from app.schemas.db_event import EventResponse
 from app.schemas.group import GroupResponse
@@ -42,3 +43,22 @@ class AdminApplicationUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     group_id: PositiveInt | None
+
+
+class EventAdminUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: NonEmptyString | None = None
+    artist_name: str | None = None
+    place_name: str | None = None
+    city: str | None = None
+    event_url: str | None = None
+    starts_at: datetime | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+
+    @model_validator(mode="after")
+    def validate_update(self) -> Self:
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided")
+        return self
