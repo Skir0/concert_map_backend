@@ -2,10 +2,12 @@ from calendar import monthrange
 from datetime import datetime, timezone
 import logging
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
+from app.models.rbac import Role, event_admin_events, user_roles
+from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +48,70 @@ class EventService:
             query = query.limit(limit)
 
         result = await self.db.execute(query)
-
         return result.scalars().unique().all()
+
+    async def list_managed_events(self, user_id: int) -> list[Event]:
+        has_global_admin = await self.db.scalar(
+            select(Role.id)
+            .join(user_roles, user_roles.c.role_id == Role.id)
+            .join(User, User.id == user_roles.c.user_id)
+            .where(User.id == user_id, Role.name == "admin")
+            .limit(1)
+        )
+        if has_global_admin is not None:
+            return (await self.db.scalars(select(Event).order_by(Event.starts_at, Event.id))).all()
+
+        return (
+            await self.db.scalars(
+                select(Event)
+                .join(event_admin_events, event_admin_events.c.event_id == Event.id)
+                .where(event_admin_events.c.user_id == user_id)
+                .order_by(Event.starts_at, Event.id)
+            )
+        ).all()
+
+    async def can_manage_event(self, user: User, event_id: int) -> bool:
+        has_global_admin = await self.db.scalar(
+            select(Role.id)
+            .join(user_roles, user_roles.c.role_id == Role.id)
+            .join(User, User.id == user_roles.c.user_id)
+            .where(User.id == user.id, Role.name == "admin")
+            .limit(1)
+        )
+        if has_global_admin is not None:
+            return True
+
+        assignment = await self.db.scalar(
+            select(event_admin_events.c.user_id)
+            .where(
+                event_admin_events.c.user_id == user.id,
+                event_admin_events.c.event_id == event_id,
+            )
+            .limit(1)
+        )
+        return assignment is not None
+
+    async def ensure_event_access(self, user: User, event_id: int) -> Event:
+        event = await self.get_event(event_id)
+        if event is None:
+            raise ValueError("Event not found")
+        if await self.can_manage_event(user, event_id):
+            return event
+        raise PermissionError("Access denied for this event")
+
+    async def update_event(self, user: User, event_id: int, **changes) -> Event:
+        event = await self.ensure_event_access(user, event_id)
+        for field, value in changes.items():
+            if hasattr(event, field):
+                setattr(event, field, value)
+        await self.db.commit()
+        await self.db.refresh(event)
+        return event
+
+    async def delete_event(self, user: User, event_id: int) -> None:
+        event = await self.ensure_event_access(user, event_id)
+        await self.db.delete(event)
+        await self.db.commit()
 
     async def get_upcoming_events(
         self,
@@ -115,10 +179,7 @@ class EventService:
             .order_by(Event.city)
         )
         result = await self.db.execute(query)
-        return [
-            {"city": city, "count": count}
-            for city, count in result.all()
-        ]
+        return [{"city": city, "count": count} for city, count in result.all()]
 
     @staticmethod
     def _frontend_conditions(
@@ -141,11 +202,7 @@ class EventService:
     ):
         """Возвращает событие по внутреннему идентификатору."""
         logger.debug("Loading event %s", event_id)
-        query = (
-            select(Event)
-            .where(Event.id == event_id)
-        )
-
+        query = select(Event).where(Event.id == event_id)
         result = await self.db.execute(query)
 
         event = result.scalar_one_or_none()

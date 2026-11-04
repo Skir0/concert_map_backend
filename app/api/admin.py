@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.dependencies import require_permission
+from app.core.dependencies import get_current_user, require_role
 from app.db.database import get_db
 from app.models.application import Application
 from app.models.group import Group
@@ -23,13 +23,17 @@ from app.schemas.user import UserResponse
 from app.services.event_submission import EventSubmissionService
 
 
-router = APIRouter(prefix="/api/admin", tags=["Admin"])
+router = APIRouter(
+    prefix="/api/admin",
+    tags=["Admin"],
+    dependencies=[Depends(require_role("admin"))],
+)
 
 
 @router.get("/event-submissions", response_model=list[EventSubmissionAdminRead])
 async def list_event_submissions(
     status: str | None = Query(default=None),
-    _: User = Depends(require_permission("events:manage")),
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     service = EventSubmissionService(db)
@@ -50,7 +54,7 @@ async def list_event_submissions(
 @router.get("/event-submissions/{submission_id}", response_model=EventSubmissionAdminRead)
 async def get_event_submission_detail(
     submission_id: int,
-    _: User = Depends(require_permission("events:manage")),
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     submission = await db.get(EventSubmission, submission_id)
@@ -67,7 +71,7 @@ async def get_event_submission_detail(
 @router.patch("/event-submissions/{submission_id}/approve", response_model=EventSubmissionAdminRead)
 async def approve_event_submission(
     submission_id: int,
-    admin: User = Depends(require_permission("events:manage")),
+    admin: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     service = EventSubmissionService(db)
@@ -84,7 +88,7 @@ async def approve_event_submission(
 async def reject_event_submission(
     submission_id: int,
     data: EventSubmissionReviewAction,
-    admin: User = Depends(require_permission("events:manage")),
+    admin: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     if data.action != "reject":
@@ -103,7 +107,7 @@ async def reject_event_submission(
 async def list_users(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
-    _: User = Depends(require_permission("users:read")),
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.scalars(select(User).order_by(User.id).offset(skip).limit(limit))
@@ -113,7 +117,7 @@ async def list_users(
 @router.get("/users/{user_id}", response_model=AdminUserDetail)
 async def get_user_detail(
     user_id: int,
-    _: User = Depends(require_permission("users:read")),
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     user = await db.get(User, user_id)
@@ -140,7 +144,7 @@ async def list_groups(
     event_id: int | None = Query(default=None, gt=0, le=2147483647),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
-    _: User = Depends(require_permission("groups:read")),
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Group).options(
@@ -158,7 +162,7 @@ async def list_groups(
 @router.get("/groups/{group_id}", response_model=AdminGroupDetail)
 async def get_group_detail(
     group_id: int,
-    _: User = Depends(require_permission("groups:read")),
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     group = await db.scalar(
@@ -175,7 +179,7 @@ async def get_group_detail(
 async def update_group(
     group_id: int,
     data: AdminGroupUpdate,
-    admin: User = Depends(require_permission("groups:manage")),
+    admin: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     group = await db.scalar(select(Group).where(Group.id == group_id).with_for_update())
@@ -205,7 +209,7 @@ async def update_group(
 async def update_application_group(
     application_id: int,
     data: AdminApplicationUpdate,
-    admin: User = Depends(require_permission("groups:manage")),
+    admin: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     application = await db.scalar(
