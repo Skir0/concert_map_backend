@@ -139,6 +139,6 @@ async def test_telegram_failures(case, monkeypatch):
     monkeypatch.setattr(telegram_groups.httpx, "AsyncClient", Mock(return_value=client))
     error = TelegramGroupServiceNotConfigured if case == "not_configured" else TelegramGroupServiceError
     with pytest.raises(error):
-        await service.create_for_event(Event(id=1))
+        await service.create_for_event(Event(id=1), group_id=1)
     if case == "not_configured":
         client.post.assert_not_awaited()

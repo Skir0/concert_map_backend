@@ -22,7 +22,7 @@ async def test_create_and_join_persist_links_and_filters(registered_database_cli
     response = await create(client, departure_city="Минск", shared_accommodation=True, average_age="20–30", max_people_count=3)
     assert response.status_code == 201
     group_id = response.json()["group"]["id"]
-    assert response.json()["group"]["telegram_invite_url"] == "https://t.me/+event-1-invite"
+    assert response.json()["group"]["telegram_invite_url"] == "https://t.me/+group-1-invite"
     response = await client.post(f"/api/db/groups/{group_id}/applications", headers=auth_headers(2))
     assert response.status_code == 201
     assert response.json()["group"]["current_people_count"] == 2

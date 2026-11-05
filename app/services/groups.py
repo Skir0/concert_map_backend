@@ -47,7 +47,7 @@ class GroupService:
         await self.db.flush()
         application = await self._add_member(group, user_id)
         telegram_group = await self.telegram_group_service.create_for_event(
-            event
+            event, group.id
         )
         group.telegram_chat_id = telegram_group.telegram_chat_id
         group.telegram_invite_url = str(telegram_group.invite_url)

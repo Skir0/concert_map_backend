@@ -32,7 +32,9 @@ class TelegramGroupService:
         self.service_url = service_url or settings.telegram_group_service_url
         self.service_token = service_token or settings.telegram_group_service_token
 
-    async def create_for_event(self, event: Event) -> TelegramGroupResult:
+    async def create_for_event(
+        self, event: Event, group_id: int
+    ) -> TelegramGroupResult:
         if (
             not self.service_url
             or not self.service_token
@@ -42,6 +44,7 @@ class TelegramGroupService:
             raise TelegramGroupServiceNotConfigured
 
         payload = {
+            "group_id": group_id,
             "event_id": event.id,
             "title": event.title,
             "artist_name": event.artist_name,

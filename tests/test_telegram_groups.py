@@ -51,13 +51,14 @@ def test_group_service_sends_event_and_artist_to_telegram_service(monkeypatch):
         service_token=SecretStr("shared-secret"),
     )
 
-    group = asyncio.run(service.create_for_event(event))
+    group = asyncio.run(service.create_for_event(event, group_id=11))
 
     assert group.telegram_chat_id == -12345
     assert str(group.invite_url) == "https://t.me/+invite-token"
     assert captured == {
         "url": "http://telegram-bot:8100/internal/groups",
         "payload": {
+            "group_id": 11,
             "event_id": 7,
             "title": "Summer show",
             "artist_name": "The Artist",
@@ -102,5 +103,5 @@ def test_group_service_persists_telegram_id_and_invite_after_provisioning():
     assert group.telegram_invite_url == "https://t.me/+invite-token"
     assert group.current_people_count == 1
     assert result_application is application
-    telegram_service.create_for_event.assert_awaited_once_with(event)
+    telegram_service.create_for_event.assert_awaited_once_with(event, 10)
     db.commit.assert_awaited_once()

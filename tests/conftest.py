@@ -69,10 +69,10 @@ async def registered_database_client(database_client):
     client, sessions = database_client
 
     class TestTelegramGroupService:
-        async def create_for_event(self, event):
+        async def create_for_event(self, event, group_id):
             return TelegramGroupResult(
-                telegram_chat_id=-100000 - event.id,
-                invite_url=f"https://t.me/+event-{event.id}-invite",
+                telegram_chat_id=-100000 - group_id,
+                invite_url=f"https://t.me/+group-{group_id}-invite",
             )
 
     app.dependency_overrides[get_telegram_group_service] = TestTelegramGroupService
