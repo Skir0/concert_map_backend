@@ -6,75 +6,278 @@
   <meta name="referrer" content="no-referrer">
   <title>Настройки аккаунта — ConcertMap</title>
   <style>
+    :root {
+      --page-bg: #27262a;
+      --page-bg-2: #1d1d21;
+      --panel-bg: #f4efe9;
+      --panel-strong: #f8f5f1;
+      --panel-border: rgba(38, 32, 34, 0.08);
+      --text: #1f1d1d;
+      --muted: #6b6461;
+      --primary: #d77967;
+      --primary-strong: #c5665d;
+      --primary-soft: #fbe9e4;
+      --input-bg: #f7f3ef;
+      --input-border: #d5c9c0;
+      --shadow: 0 24px 48px rgba(15, 15, 20, 0.18);
+      --radius-xl: 26px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+    }
+
     * { box-sizing: border-box; }
-    body { margin: 0; background: #f5f6f8; color: #20242c; font: 16px/1.5 system-ui, sans-serif; }
-    main { max-width: 520px; margin: 48px auto; padding: 0 20px; }
-    header { margin-bottom: 24px; }
-    .brand { color: #465775; font-size: 14px; font-weight: 650; }
-    h1 { font-size: 28px; line-height: 1.2; margin: 10px 0; }
-    h2 { font-size: 20px; margin: 0 0 12px; }
-    p { margin: 8px 0 18px; }
-    section { background: white; border: 1px solid #dce0e7; border-radius: 12px; padding: 24px; margin: 16px 0; }
-    label { display: block; margin: 14px 0; font-size: 14px; font-weight: 600; }
-    input { display: block; width: 100%; padding: 11px 12px; border: 1px solid #929aa9; border-radius: 6px; margin-top: 6px; font: inherit; }
-    button { padding: 11px 16px; border: 0; border-radius: 6px; background: #254ac7; color: white; font: inherit; cursor: pointer; }
-    button:disabled { opacity: .55; cursor: wait; }
-    :focus-visible { outline: 3px solid #7095ff; outline-offset: 3px; }
-    .secondary { background: #e9edf5; color: #20242c; }
-    .muted { color: #555e6e; font-size: 14px; }
-    #message { white-space: pre-wrap; overflow-wrap: anywhere; }
-    #message:not(:empty) { background: #eaf1ff; border-radius: 8px; padding: 16px; }
-    #message.error { background: #fff0f0; color: #8e2525; }
-    #identity { overflow-wrap: anywhere; }
-    a { color: #254ac7; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--page-bg-2) 0%, var(--page-bg) 100%);
+      color: var(--text);
+      font: 16px/1.5 "Inter", "Segoe UI", sans-serif;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 48px 20px;
+    }
+    main {
+      width: min(100%, 760px);
+      background: var(--panel-bg);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      padding: 28px 30px 30px;
+      margin: 0;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(216, 122, 103, 0.10);
+      color: var(--primary-strong);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 3vw, 2.6rem);
+      line-height: 1.15;
+      letter-spacing: -0.05em;
+      color: #1d1b1a;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.45rem;
+      line-height: 1.25;
+      letter-spacing: -0.03em;
+      color: #201d1d;
+    }
+    p { margin: 0 0 18px; }
+    section {
+      background: rgba(255,255,255,0.34);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-xl);
+      padding: 22px 22px 20px;
+      margin: 18px 0 0;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.34);
+    }
+    #confirmation > form {
+      display: flex;
+      flex-direction: column;
+    }
+    label {
+      display: block;
+      margin: 18px 0 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    input {
+      display: block;
+      width: 100%;
+      height: 50px;
+      padding: 0 14px;
+      margin-top: 8px;
+      border: 1px solid var(--input-border);
+      border-radius: var(--radius-md);
+      background: var(--input-bg);
+      color: var(--text);
+      font: inherit;
+      transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+    input::placeholder { color: #958f8d; }
+    input:focus {
+      border-color: rgba(199, 108, 98, 0.8);
+      box-shadow: 0 0 0 4px rgba(215, 121, 103, 0.12);
+      background: #fff;
+      outline: none;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 12px 18px;
+      margin-top: 18px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-strong) 100%);
+      color: #fff;
+      font: 600 0.96rem/1.2 inherit;
+      cursor: pointer;
+      box-shadow: 0 12px 20px rgba(199, 102, 93, 0.2);
+      transition: transform .15s ease, box-shadow .15s ease, opacity .2s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    button:disabled {
+      opacity: .58;
+      cursor: wait;
+      box-shadow: none;
+    }
+    .secondary {
+      background: linear-gradient(135deg, #f1ece8 0%, #ece6e1 100%);
+      color: var(--text);
+      box-shadow: none;
+      border: 1px solid rgba(50, 42, 37, 0.08);
+    }
+    :focus-visible {
+      outline: 3px solid rgba(215, 121, 103, 0.24);
+      outline-offset: 3px;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 0.93rem;
+      line-height: 1.5;
+    }
+    #message {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      min-height: 24px;
+      margin-bottom: 0;
+    }
+    #message:not(:empty) {
+      background: var(--primary-soft);
+      border: 1px solid rgba(199, 102, 93, 0.12);
+      border-radius: 14px;
+      padding: 14px 16px;
+      color: #3a2a26;
+    }
+    #message.error {
+      background: #fbe6e8;
+      border-color: rgba(184, 71, 92, 0.12);
+      color: #8f304b;
+    }
+    #identity {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      overflow-wrap: anywhere;
+      color: var(--text);
+      font-weight: 600;
+    }
+    #settings {
+      display: block;
+    }
+    #login-form,
+    #email-form,
+    #password-form,
+    #confirm-form {
+      display: flex;
+      flex-direction: column;
+    }
+    .identity-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 18px 20px;
+      margin: 18px 0 0;
+      background: rgba(255,255,255,0.26);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-xl);
+    }
+    a { color: var(--primary-strong); text-decoration: none; }
+    a:hover { text-decoration: underline; }
     [hidden] { display: none !important; }
-    @media (max-width: 480px) { main { margin-top: 24px; } section { padding: 20px; } }
+    @media (max-width: 480px) {
+      body { padding: 18px 14px; }
+      main { padding: 20px 16px 18px; border-radius: 22px; }
+      section { padding: 18px 16px 16px; border-radius: 18px; }
+      .identity-row { padding: 16px; }
+      button { width: 100%; }
+      .brand { font-size: 10px; }
+    }
   </style>
 </head>
 <body>
 <main>
-  <header><div class="brand">ConcertMap</div><h1 id="title">Настройки аккаунта</h1></header>
+  <header>
+    <div class="brand">ConcertMap</div>
+    <h1 id="title">Настройки аккаунта</h1>
+  </header>
+
   <p id="message" role="status" aria-live="polite"></p>
+
   <section id="login-section" hidden>
     <h2>Войти</h2>
     <p class="muted">Используйте аккаунт с подтверждённой почтой.</p>
     <form id="login-form">
-      <label>Email<input name="email" type="email" autocomplete="username" required></label>
-      <label>Пароль<input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+      <label>Email<input name="email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
+      <label>Пароль<input name="password" type="password" autocomplete="current-password" maxlength="1024" placeholder="••••••••" required></label>
       <button type="submit">Войти</button>
     </form>
   </section>
+
   <div id="settings" hidden>
-    <p id="identity"></p><button id="logout" class="secondary" type="button">Выйти</button>
+    <div class="identity-row">
+      <p id="identity"></p>
+      <button id="logout" class="secondary" type="button">Выйти</button>
+    </div>
+
     <section>
       <h2>Сменить почту</h2>
       <p class="muted">Отправим ссылку на новый адрес. До подтверждения прежний email продолжит работать.</p>
       <form id="email-form">
-        <label>Новый email<input name="new_email" type="email" autocomplete="email" required></label>
-        <label>Текущий пароль<input name="current_password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+        <label>Новый email<input name="new_email" type="email" autocomplete="email" placeholder="new@example.com" required></label>
+        <label>Текущий пароль<input name="current_password" type="password" autocomplete="current-password" maxlength="1024" placeholder="••••••••" required></label>
         <button type="submit">Отправить подтверждение</button>
       </form>
     </section>
+
     <section>
       <h2>Сменить пароль</h2>
       <p class="muted">Отправим ссылку на вашу почту. Новый пароль вы зададите после перехода по ссылке.</p>
       <form id="password-form">
-        <label>Текущий пароль<input name="current_password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+        <label>Текущий пароль<input name="current_password" type="password" autocomplete="current-password" maxlength="1024" placeholder="••••••••" required></label>
         <button type="submit">Отправить ссылку</button>
       </form>
     </section>
   </div>
+
   <section id="confirmation" hidden>
     <p id="confirmation-help"></p>
     <form id="confirm-form">
       <div id="new-password-fields" hidden>
-        <label>Новый пароль<input id="new-password" name="new_password" type="password" autocomplete="new-password" maxlength="1024"></label>
-        <label>Повторите новый пароль<input id="repeat-password" type="password" autocomplete="new-password" maxlength="1024"></label>
+        <label>Новый пароль<input id="new-password" name="new_password" type="password" autocomplete="new-password" maxlength="1024" placeholder="Введите новый пароль"></label>
+        <label>Повторите новый пароль<input id="repeat-password" type="password" autocomplete="new-password" maxlength="1024" placeholder="Повторите пароль"></label>
       </div>
       <button id="confirm-button" type="submit">Подтвердить смену почты</button>
     </form>
   </section>
-  <p id="back" hidden><a href="/account">Вернуться ко входу</a></p>
+
 </main>
 <script>
   const $ = id => document.getElementById(id);
@@ -152,7 +355,6 @@
     message(result.message);
   });
   if (kind) {
-    $('back').hidden = false;
     $('title').textContent = kind === 'email' ? 'Подтвердить новый email' : 'Задать новый пароль';
     if (token) {
       $('confirmation').hidden = false;
