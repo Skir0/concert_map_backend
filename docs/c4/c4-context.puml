@@ -1,0 +1,25 @@
+@startuml c4-context
+!include <C4/C4_Context>
+title ConcertMap — уровень 1: контекст
+
+Person(guest, "Гость", "Просматривает события и города без входа")
+Person(user, "Пользователь", "Регистрируется, входит, создаёт группы и заявки, предлагает события")
+Person(admin, "Администратор", "Модерирует предложенные события, управляет группами и пользователями")
+Person(event_admin, "Event-admin", "Редактирует и удаляет закреплённые события")
+
+System(concertmap, "ConcertMap", "Каталог событий, группы совместного посещения, заявки, модерация и синхронизация с KudaGo")
+
+System_Ext(kudago, "KudaGo API", "Внешний каталог событий")
+System_Ext(tg_service, "Сервис Telegram-бота", "Создаёт Telegram-группы по запросу backend")
+System_Ext(mail, "SMTP-сервер", "Отправляет письма подтверждения и смены данных")
+
+Rel(guest, concertmap, "Просматривает события и города", "HTTPS")
+Rel(user, concertmap, "Работает через браузер", "HTTPS")
+Rel(admin, concertmap, "Модерирует через браузер", "HTTPS")
+Rel(event_admin, concertmap, "Управляет закреплёнными событиями", "HTTPS")
+Rel(concertmap, kudago, "Импортирует события и проксирует запросы", "HTTPS/JSON")
+Rel(concertmap, tg_service, "Создаёт группы", "HTTP/JSON")
+Rel(concertmap, mail, "Отправляет письма", "SMTP")
+
+SHOW_LEGEND()
+@enduml

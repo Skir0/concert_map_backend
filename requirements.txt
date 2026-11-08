@@ -10,6 +10,7 @@ alembic
 
 pydantic
 pydantic-settings
+python-dotenv
 email-validator
 fastapi-mail
 itsdangerous
@@ -19,3 +20,4 @@ pwdlib[argon2]
 pytest
 pytest-asyncio
 httpx
+aiosqlite

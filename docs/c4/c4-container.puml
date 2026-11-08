@@ -1,0 +1,31 @@
+@startuml c4-container
+!include <C4/C4_Container>
+title ConcertMap — уровень 2: контейнеры серверной части
+
+Person(guest, "Гость", "Просматривает события без входа")
+Person(user, "Пользователь", "Группы, заявки, личный кабинет")
+Person(admin, "Администратор", "Модерация и управление")
+Person(event_admin, "Event-admin", "Управление закреплёнными событиями")
+
+System_Boundary(concertmap, "ConcertMap") {
+  Container(api, "API-сервер", "Python 3.14, FastAPI, Uvicorn", "Обрабатывает HTTP-запросы, бизнес-логика событий, групп, заявок, модерации и синхронизации")
+  ContainerDb(db, "База данных", "PostgreSQL 16", "События, пользователи, группы, заявки, RBAC и журналы синхронизации")
+}
+
+System_Ext(client, "Клиентское приложение", "Отдельный репозиторий; работает по контракту OpenAPI")
+System_Ext(kudago, "KudaGo API", "Внешний каталог событий")
+System_Ext(tg_service, "Сервис Telegram-бота", "Создаёт Telegram-группы по запросу backend")
+System_Ext(mail, "SMTP-сервер", "Письма подтверждения и смены данных")
+
+Rel(guest, client, "Открывает приложение", "HTTPS")
+Rel(user, client, "Открывает приложение", "HTTPS")
+Rel(admin, client, "Открывает приложение", "HTTPS")
+Rel(event_admin, client, "Открывает приложение", "HTTPS")
+Rel(client, api, "Вызывает API", "JSON/HTTPS")
+Rel(api, db, "Читает и пишет", "SQL/asyncpg")
+Rel(api, kudago, "Импортирует события, проксирует запросы", "HTTPS/JSON")
+Rel(api, tg_service, "Создаёт Telegram-группы", "HTTP/JSON")
+Rel(api, mail, "Отправляет письма", "SMTP")
+
+SHOW_LEGEND()
+@enduml
