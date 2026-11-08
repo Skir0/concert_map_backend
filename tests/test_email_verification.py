@@ -107,6 +107,6 @@ async def test_email_contains_signed_confirmation_link(monkeypatch):
     await send_verification_email(User(id=42, email="user@example.com"))
     message = send.await_args.args[0]
     assert [getattr(recipient, "email", recipient) for recipient in message.recipients] == ["user@example.com"]
-    assert "https://concerts.example/api/auth/verify-email?token=" in message.body
+    assert "https://concerts.example/account/verify-email?token=" in message.body
     token = message.body.split("token=", 1)[1].split()[0]
     assert serializer.loads(token, max_age=3600) == 42
