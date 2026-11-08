@@ -1,0 +1,179 @@
+@startuml schema
+hide circle
+skinparam linetype ortho
+title ConcertMap — логическая схема базы данных (ER)
+
+entity "users" as users {
+  * id : integer <<PK>>
+  --
+  * name : text
+  age : integer
+  city : text
+  email : text <<UNIQUE>>
+  password_hash : text
+  * virify : boolean
+  * auth_version : integer
+  * experience_points : integer
+}
+
+entity "events" as events {
+  * id : integer <<PK>>
+  --
+  * kudago_id : integer <<UNIQUE>>
+  artist_name : text
+  * title : text
+  * starts_at : timestamptz
+  place_name : text
+  city : text
+  latitude : double
+  longitude : double
+  event_url : text
+}
+
+entity "groups" as groups {
+  * id : integer <<PK>>
+  --
+  * event_id : integer <<FK>>
+  telegram_chat_id : bigint
+  departure_city : text
+  * shared_accommodation : boolean
+  average_age : text
+  telegram_invite_url : text
+  * current_people_count : integer
+  max_people_count : integer
+}
+
+entity "applications" as applications {
+  * id : integer <<PK>>
+  --
+  * event_id : integer <<FK>>
+  * user_id : integer <<FK>>
+  group_id : integer <<FK>>
+}
+
+entity "sync_runs" as sync_runs {
+  * id : integer <<PK>>
+  --
+  * city : varchar(32)
+  * page_size : integer
+  * status : varchar(16)
+  * received : integer
+  * synced : integer
+  * inserted : integer
+  * updated : integer
+  * unchanged : integer
+  * skipped : integer
+  * current_page : integer
+  error : text
+  * created_at : timestamptz
+  started_at : timestamptz
+  finished_at : timestamptz
+}
+
+entity "event_submissions" as event_submissions {
+  * id : integer <<PK>>
+  --
+  * user_id : integer <<FK>>
+  * title : varchar(255)
+  description : text
+  * starts_at : timestamptz
+  ends_at : timestamptz
+  city : varchar(120)
+  * venue_name : varchar(255)
+  venue_address : varchar(255)
+  latitude : double
+  longitude : double
+  website_url : text
+  image_url : text
+  organizer_name : varchar(255)
+  artist_name : varchar(255)
+  * source_type : varchar(40)
+  * status : varchar(8) <<enum pending|approved|rejected>>
+  rejection_reason : text
+  reviewed_by_admin_id : integer <<FK>>
+  * created_at : timestamptz
+  reviewed_at : timestamptz
+  duplicate_of_event_id : integer <<FK>>
+}
+
+entity "user_experience_logs" as user_experience_logs {
+  * id : integer <<PK>>
+  --
+  * user_id : integer <<FK>>
+  * source_type : varchar(60)
+  source_id : integer
+  * delta : integer
+  * reason : text
+  * created_at : timestamptz
+}
+
+entity "roles" as roles {
+  * id : integer <<PK>>
+  --
+  * name : varchar(50) <<UNIQUE>>
+}
+
+entity "permissions" as permissions {
+  * id : integer <<PK>>
+  --
+  * code : varchar(100) <<UNIQUE>>
+}
+
+entity "user_roles" as user_roles {
+  * user_id : integer <<FK>>
+  * role_id : integer <<FK>>
+}
+
+entity "role_permissions" as role_permissions {
+  * role_id : integer <<FK>>
+  * permission_id : integer <<FK>>
+}
+
+entity "admin_audit_logs" as admin_audit_logs {
+  * id : integer <<PK>>
+  --
+  * actor_user_id : integer <<FK>>
+  * action : varchar(50)
+  * entity_type : varchar(50)
+  * entity_id : integer
+  before : json
+  after : json
+  * created_at : timestamptz
+}
+
+entity "event_admin_events" as event_admin_events {
+  * user_id : integer <<FK>>
+  * event_id : integer <<FK>>
+}
+
+users ||--o{ applications
+events ||--o{ applications
+groups ||--o{ applications
+events ||--o{ groups
+users ||--o{ event_submissions
+users ||--o{ user_experience_logs
+users ||--o{ user_roles
+roles ||--o{ user_roles
+roles ||--o{ role_permissions
+permissions ||--o{ role_permissions
+users ||--o{ admin_audit_logs
+users ||--o{ event_admin_events
+events ||--o{ event_admin_events
+users ||--o{ event_submissions : "reviewed_by"
+events ||--o{ event_submissions : "duplicate_of"
+
+note right of applications
+  UNIQUE (event_id, user_id)
+end note
+
+note right of sync_runs
+  Частичный UNIQUE (city)
+  WHERE status IN ('queued', 'running')
+end note
+
+note bottom of event_submissions
+  status хранится как varchar(8);
+  допустимые значения задаёт Enum приложения
+end note
+
+@enduml
