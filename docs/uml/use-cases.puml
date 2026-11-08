@@ -1,0 +1,59 @@
+@startuml use-cases
+left to right direction
+skinparam packageStyle rectangle
+title Варианты использования ConcertMap
+
+actor "Гость" as guest
+actor "Пользователь" as user
+actor "Администратор" as admin
+actor "Event-admin" as event_admin
+actor "KudaGo API" as kudago <<external>>
+actor "Сервис Telegram-бота" as telegram <<external>>
+actor "SMTP-сервер" as smtp <<external>>
+
+user --|> guest
+admin --|> user
+event_admin --|> user
+
+rectangle "ConcertMap" {
+  usecase "Просматривать события и города" as uc_browse
+  usecase "Фильтровать события" as uc_filter
+  usecase "Открыть карточку события" as uc_event
+  usecase "Зарегистрироваться и подтвердить email" as uc_register
+  usecase "Войти и выйти" as uc_login
+  usecase "Редактировать профиль" as uc_profile
+  usecase "Сменить email или пароль" as uc_change
+  usecase "Предложить событие" as uc_submit
+  usecase "Смотреть свои предложения" as uc_my_submissions
+  usecase "Создать группу" as uc_create_group
+  usecase "Присоединиться к группе" as uc_join
+  usecase "Смотреть мои события и группы" as uc_my_lists
+  usecase "Модерировать предложения" as uc_moderate
+  usecase "Управлять пользователями, группами и заявками" as uc_admin
+  usecase "Управлять закреплёнными событиями" as uc_event_admin
+  usecase "Синхронизировать события" as uc_sync
+}
+
+guest --> uc_browse
+guest --> uc_filter
+guest --> uc_event
+user --> uc_register
+user --> uc_login
+user --> uc_profile
+user --> uc_change
+user --> uc_submit
+user --> uc_my_submissions
+user --> uc_create_group
+user --> uc_join
+user --> uc_my_lists
+admin --> uc_moderate
+admin --> uc_admin
+admin --> uc_sync
+event_admin --> uc_event_admin
+
+uc_create_group ..> telegram : <<include>>
+uc_register ..> smtp : <<include>>
+uc_change ..> smtp : <<include>>
+uc_sync --> kudago
+
+@enduml
