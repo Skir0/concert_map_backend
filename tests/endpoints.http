@@ -2,6 +2,7 @@
 @eventId = 333
 @syncId = 441
 @groupId = 1
+@newsId = 1
 
 ### Register (all five fields are required)
 POST {{baseUrl}}/api/auth/register
@@ -32,6 +33,12 @@ GET {{baseUrl}}/api/users/me/events?skip=0&limit=50
 
 ### Current user's groups (cookie from login)
 GET {{baseUrl}}/api/users/me/groups?skip=0&limit=50
+
+### Current user's news for applied events (cookie from login; newest first)
+GET {{baseUrl}}/api/users/me/news?skip=0&limit=50
+
+### Current user's news for one applied event (cookie from login)
+GET {{baseUrl}}/api/users/me/news?event_id={{eventId}}&skip=0&limit=50
 
 ### Update name (cookie from login)
 PATCH {{baseUrl}}/api/users/me/name
@@ -142,6 +149,25 @@ Accept: application/json
 ### Frontend events: single valid event by local id (human-readable date)
 GET {{baseUrl}}/api/events/{{eventId}}
 Accept: application/json
+
+### Public news for an event
+GET {{baseUrl}}/api/events/{{eventId}}/news
+Accept: application/json
+
+### Create news (cookie must belong to admin or assigned event-admin)
+POST {{baseUrl}}/api/event-admin/events/{{eventId}}/news
+Content-Type: application/json
+
+{"title":"Изменение времени начала","url":"https://example.com/news"}
+
+### Update news (admin or assigned event-admin)
+PATCH {{baseUrl}}/api/event-admin/events/{{eventId}}/news/{{newsId}}
+Content-Type: application/json
+
+{"title":"Новое время начала"}
+
+### Delete news (admin or assigned event-admin)
+DELETE {{baseUrl}}/api/event-admin/events/{{eventId}}/news/{{newsId}}
 
 ### DB events: list from local DB
 GET {{baseUrl}}/api/db/events/

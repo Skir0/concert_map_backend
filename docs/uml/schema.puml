@@ -30,6 +30,15 @@ entity "events" as events {
   event_url : text
 }
 
+entity "news" as news {
+  * id : integer <<PK>>
+  --
+  * title : text
+  * event_id : integer <<FK>>
+  event_admin_id : integer <<FK>>
+  url : text
+}
+
 entity "groups" as groups {
   * id : integer <<PK>>
   --
@@ -148,6 +157,8 @@ entity "event_admin_events" as event_admin_events {
 
 users ||--o{ applications
 events ||--o{ applications
+events ||--o{ news
+users ||--o{ news : "created_by"
 groups ||--o{ applications
 events ||--o{ groups
 users ||--o{ event_submissions

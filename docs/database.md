@@ -63,10 +63,26 @@ alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
 | `role_permissions` | Связь ролей и прав | Составной первичный ключ |
 | `admin_audit_logs` | Журнал административных изменений | `actor_user_id` → `users.id`; `before`/`after` — JSON |
 | `event_admin_events` | Закрепление событий за event-admin | Составной первичный ключ; индекс по `event_id` |
-| `news` | Новости, привязанные к событиям | `event_id` → `events.id` с `ON DELETE CASCADE`; `event_admin_id` → `users.id` с `ON DELETE SET NULL`; `url` опционален |
+| `news` | Новости, привязанные к событиям | `title` обязателен; `event_id` → `events.id` с `ON DELETE CASCADE`; `event_admin_id` → `users.id` с `ON DELETE SET NULL`; `url` опционален; индексы по `event_id` и `event_admin_id` |
 
 Полная ER-диаграмма — [`uml/schema.svg`](uml/schema.svg), исходник —
 [`uml/schema.puml`](uml/schema.puml).
+
+### Таблица `news`
+
+| Поле | Тип | NULL | Назначение |
+| ---- | --- | :--: | ---------- |
+| `id` | integer | нет | Первичный ключ |
+| `title` | text | нет | Заголовок; API ограничивает длину 255 символами |
+| `event_id` | integer | нет | Событие; удаление события удаляет новости |
+| `event_admin_id` | integer | да | Автор; при удалении пользователя становится `NULL` |
+| `url` | text | да | Внешняя HTTP/HTTPS-ссылка |
+
+Модель и миграция: `app/models/news.py` и
+`migrations/versions/2b3c4d5e6f7a_add_news.py`. Личная лента строится по
+`applications` текущего пользователя и сортируется от новых к старым.
+Создание, изменение и удаление разрешены только `admin` либо event-admin,
+закреплённому за событием через `event_admin_events`.
 
 ### Особенности данных
 

@@ -30,7 +30,7 @@ rectangle "ConcertMap" {
   usecase "Смотреть мои события и группы" as uc_my_lists
   usecase "Модерировать предложения" as uc_moderate
   usecase "Управлять пользователями, группами и заявками" as uc_admin
-  usecase "Управлять закреплёнными событиями" as uc_event_admin
+  usecase "Управлять закреплёнными событиями и новостями" as uc_event_admin
   usecase "Синхронизировать события" as uc_sync
 }
 
