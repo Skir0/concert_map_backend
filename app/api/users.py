@@ -74,16 +74,16 @@ async def list_my_news(
     db: AsyncSession = Depends(get_db),
 ):
     """Новости событий, на которые у текущего пользователя есть заявка."""
-    result = await db.scalars(
+    query = (
         select(News)
         .join(Event, Event.id == News.event_id)
         .join(Application, Application.event_id == News.event_id)
         .where(Application.user_id == user.id)
-        .where(Event.id == event_id)
         .order_by(Event.starts_at.desc(), Event.id.desc(), News.id.desc())
-        .offset(skip)
-        .limit(limit)
     )
+    if event_id is not None:
+        query = query.where(Event.id == event_id)
+    result = await db.scalars(query.offset(skip).limit(limit))
     return result.unique().all()
 
 

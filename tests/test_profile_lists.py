@@ -175,6 +175,13 @@ async def test_my_news_uses_current_users_applications_and_sorts_by_event_date(
     assert response.status_code == 200
     assert [item["id"] for item in response.json()] == [103]
 
+    response = await client.get(
+        "/api/users/me/news?event_id=2",
+        headers=auth_headers(1),
+    )
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [102]
+
     response = await client.get("/api/users/me/news", headers=auth_headers(3))
     assert response.status_code == 200
     assert response.json() == []

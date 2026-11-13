@@ -5,6 +5,7 @@ import logging
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models import News
 from app.models.event import Event
 from app.models.rbac import Role, event_admin_events, user_roles
 from app.models.user import User
@@ -232,6 +233,21 @@ class EventService:
             {"event_id": event_id, "limit": limit, "offset": offset},
         )
         return [dict(row) for row in result.mappings().all()]
+
+    async def get_event_news(self, event_id: int) -> list[News] | None:
+        """Возвращает новости события или None, если событие не существует."""
+        logger.debug("Loading event news using event_id: %s", event_id)
+        event = await self.db.get(Event, event_id)
+        if event is None:
+            logger.warning("Event %s not found while loading news", event_id)
+            return None
+
+        result = await self.db.scalars(
+            select(News)
+            .where(News.event_id == event_id)
+            .order_by(News.id.desc())
+        )
+        return result.all()
 
 
 def add_three_months(value: datetime) -> datetime:

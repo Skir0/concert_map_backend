@@ -11,6 +11,7 @@ from app.schemas.db_event import (
     FrontendEventResponse,
     FrontendEventsResponse,
 )
+from app.schemas.news import NewsResponse
 from app.services.events import EventService, add_three_months
 
 
@@ -272,3 +273,16 @@ async def get_event(
         raise HTTPException(status_code=404, detail="Event not found")
 
     return event
+
+
+@router.get("/{event_id}/news", response_model=list[NewsResponse])
+async def get_event_news(
+    event_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    event_news = await EventService(db).get_event_news(event_id)
+
+    if event_news is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    return event_news

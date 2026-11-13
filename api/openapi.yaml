@@ -727,10 +727,10 @@ paths:
         in: query
         required: false
         schema:
-          type: integer
-          minimum: 0
-          default: 0
-          title: event_id
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Event Id
       responses:
         '200':
           description: Successful Response
@@ -1548,6 +1548,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+
+
+  /api/events/{event_id}/news:
+    get:
+      tags:
+        - Frontend Events
+      summary: Get Event news
+      description: Отдаёт новости события по внутреннему идентификатору. Если событие существует, но новостей нет, возвращается пустой список.
+      operationId: get_event_api_events__event_id__news_get
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsResponse'
+        '404':
+          description: Event not found
   /api/event-admin/events:
     get:
       tags:
