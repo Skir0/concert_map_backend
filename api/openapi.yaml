@@ -696,6 +696,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/users/me/news:
+    get:
+      tags:
+      - Users
+      summary: List My News
+      description: Новости событий, на которые у текущего пользователя есть заявка.
+      operationId: list_my_news_api_users_me_news_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: event_id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsResponse'
+                title: Response List My News Api Users Me News Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/users/me/groups:
     get:
       tags:
@@ -1889,6 +1940,35 @@ components:
       - longitude
       - event_url
       title: EventResponse
+    NewsResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        title:
+          type: string
+          title: Title
+        event_id:
+          type: integer
+          title: Event Id
+        event_admin_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Event Admin Id
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+      type: object
+      required:
+      - id
+      - title
+      - event_id
+      - event_admin_id
+      - url
+      title: NewsResponse
     EventSubmissionAdminRead:
       properties:
         id:

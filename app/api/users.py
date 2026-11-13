@@ -11,10 +11,12 @@ from app.models.application import Application
 from app.models.event import Event
 from app.models.event_submission import EventSubmission
 from app.models.group import Group
+from app.models.news import News
 from app.models.user import User
 from app.schemas.db_event import EventResponse
 from app.schemas.event_submission import EventSubmissionCreate, EventSubmissionCreateResponse, EventSubmissionRead
 from app.schemas.group import GroupResponse
+from app.schemas.news import NewsResponse
 from app.schemas.user import UserAgeUpdate, UserCityUpdate, UserNameUpdate, UserResponse
 from app.services.event_submission import EventSubmissionService
 
@@ -61,6 +63,28 @@ async def list_my_events(
         .limit(limit)
     )
     return result.all()
+
+
+@router.get("/me/news", response_model=list[NewsResponse])
+async def list_my_news(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    event_id: int | None = Query(default=None),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Новости событий, на которые у текущего пользователя есть заявка."""
+    result = await db.scalars(
+        select(News)
+        .join(Event, Event.id == News.event_id)
+        .join(Application, Application.event_id == News.event_id)
+        .where(Application.user_id == user.id)
+        .where(Event.id == event_id)
+        .order_by(Event.starts_at.desc(), Event.id.desc(), News.id.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    return result.unique().all()
 
 
 @router.get("/me/groups", response_model=list[GroupResponse])
