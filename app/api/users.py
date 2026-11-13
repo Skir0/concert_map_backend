@@ -1,7 +1,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +43,15 @@ async def list_users(
 ):
     result = await db.scalars(select(User).order_by(User.id).offset(skip).limit(limit))
     return result.all()
+
+
+@router.get("/count")
+async def count_users(
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    count = await db.scalar(select(func.count(User.id)))
+    return {"count": count or 0}
 
 
 @router.get("/me/events", response_model=list[EventResponse])

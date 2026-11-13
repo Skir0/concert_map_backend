@@ -91,6 +91,7 @@ class EventSubmissionRead(BaseModel):
     status: str
     rejection_reason: str | None = None
     reviewed_by_admin_id: int | None = None
+    reviewed_by_telegram_id: int | None = None
     created_at: datetime
     reviewed_at: datetime | None = None
 
@@ -134,4 +135,3 @@ class UserExperienceRead(BaseModel):
     user_id: int
     experience_points: int
     logs: list[UserExperienceLogRead] = Field(default_factory=list)
-

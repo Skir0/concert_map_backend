@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from itsdangerous import BadSignature, SignatureExpired
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,13 +15,17 @@ router = APIRouter(prefix="/api/auth", tags=["Auth"])
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-async def register(data: RegisterRequest, db: AsyncSession = Depends(get_db)):
+async def register(
+    data: RegisterRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
     user = await register_user(db, data)
     if user is None:
         user = await authenticate_user(db, data.email, data.password)
         if user is None or user.virify:
             raise HTTPException(status_code=409, detail="Email already registered")
-    await send_verification_email(user)
+    background_tasks.add_task(send_verification_email, user)
     return user
 
 

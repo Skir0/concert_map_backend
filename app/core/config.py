@@ -1,7 +1,8 @@
 import json
+from typing import Annotated
 
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
     admin_email: str | None = None
     telegram_group_service_url: str | None = None
     telegram_group_service_token: SecretStr | None = None
+    telegram_moderation_token: SecretStr | None = None
+    telegram_admin_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
 
     kudago_proxy_url: str | None = None
     cors_allowed_origins: list[str] = Field(
@@ -49,6 +52,30 @@ class Settings(BaseSettings):
                     pass
             return [item.strip() for item in text.split(",") if item.strip()]
         return [str(value).strip()]
+
+    @field_validator("telegram_admin_ids", mode="before")
+    @classmethod
+    def parse_telegram_admin_ids(cls, value):
+        if value is None or value == "":
+            return []
+        if isinstance(value, str):
+            text = value.strip()
+            if text.startswith("["):
+                try:
+                    value = json.loads(text)
+                except json.JSONDecodeError as error:
+                    raise ValueError("TELEGRAM_ADMIN_IDS must be comma-separated IDs or a JSON array") from error
+            else:
+                value = text.split(",")
+        if isinstance(value, (list, tuple, set)):
+            try:
+                ids = [int(item) for item in value]
+            except (TypeError, ValueError) as error:
+                raise ValueError("TELEGRAM_ADMIN_IDS must contain integer IDs") from error
+            if any(user_id <= 0 for user_id in ids):
+                raise ValueError("TELEGRAM_ADMIN_IDS must contain positive IDs")
+            return sorted(set(ids))
+        raise ValueError("TELEGRAM_ADMIN_IDS must be a list of IDs")
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock
 
 import httpx
@@ -12,7 +13,7 @@ from app.db.database import get_db
 from app.main import app
 from app.models.user import User
 from app.services.auth import COOKIE_NAME, create_access_token
-from app.services.email_verification import send_verification_email, serializer
+from app.services.email_verification import send_email, send_verification_email, serializer
 
 
 @pytest_asyncio.fixture
@@ -110,3 +111,25 @@ async def test_email_contains_signed_confirmation_link(monkeypatch):
     assert "https://concerts.example/api/auth/verify-email?token=" in message.body
     token = message.body.split("token=", 1)[1].split()[0]
     assert serializer.loads(token, max_age=3600) == 42
+
+
+@pytest.mark.asyncio
+async def test_email_send_has_a_timeout(monkeypatch):
+    monkeypatch.setattr(settings, "mail_username", "sender@gmail.com")
+    event = asyncio.Event()
+
+    async def hang(*_args, **_kwargs):
+        await event.wait()
+
+    send = AsyncMock(side_effect=hang)
+    monkeypatch.setattr(FastMail, "send_message", send)
+    original_wait_for = asyncio.wait_for
+
+    async def short_wait_for(awaitable, timeout):
+        assert timeout == 15
+        return await original_wait_for(awaitable, timeout=0.01)
+
+    monkeypatch.setattr("app.services.email_verification.asyncio.wait_for", short_wait_for)
+    with pytest.raises(asyncio.TimeoutError):
+        await send_email("user@example.com", "Subject", "Body")
+    send.assert_awaited_once()

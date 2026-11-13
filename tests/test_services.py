@@ -7,6 +7,7 @@ from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Application, Event, Group
+from app.schemas.kudago_event import parse_kudago_event
 from app.schemas.group import CreateGroupRequest
 from app.services import telegram_groups
 from app.services.event_sync import EventSyncService
@@ -121,6 +122,30 @@ async def test_event_sync(case):
     assert db.add.call_count == counters["inserted"]
     if case == "updated":
         assert existing.title == "Concert"
+
+
+@pytest.mark.parametrize(
+    ("title", "participants", "expected"),
+    [
+        ("Tour dates", [{"agent": {"title": "Artist A"}}], "Artist A"),
+        ("Концерт группы «Мумий Тролль»", [], "Мумий Тролль"),
+        ("Би-2 — концертная программа", [], "Би-2"),
+        ("Вечер живой музыки", [], None),
+    ],
+)
+async def test_artist_name_uses_participants_then_clear_title_patterns(
+    title, participants, expected
+):
+    payload = parse_kudago_event(
+        {
+            "id": 10,
+            "title": title,
+            "dates": [{"start": "2026-03-01T19:00:00Z"}],
+            "participants": participants,
+        }
+    )
+
+    assert EventSyncService._get_artist_name(payload) == expected
 
 
 @pytest.mark.parametrize("case", ["not_configured", "http_error", "invalid_json", "invalid_payload"])

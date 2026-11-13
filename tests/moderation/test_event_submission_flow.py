@@ -1,9 +1,14 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from fastapi import HTTPException
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.telegram_moderation import _authorize_telegram_admin
+from app.api.users import count_users
+from app.core.config import settings
 from app.models.event import Event
 from app.models.event_submission import EventSubmission, SubmissionStatus
 from app.models.user import User
@@ -123,7 +128,9 @@ async def test_approve_submission_adds_event_and_xp(db_session: AsyncSession):
     existing_event = await db_session.execute(
         select(Event).where(Event.title == "Approved concert")
     )
-    assert existing_event.scalar_one_or_none() is not None
+    event = existing_event.scalar_one_or_none()
+    assert event is not None
+    assert event.kudago_id == -submission.id
 
 
 @pytest.mark.asyncio
@@ -153,3 +160,65 @@ async def test_reject_submission_keeps_event_out_of_db(db_session: AsyncSession)
         select(Event).where(Event.title == "Rejected concert")
     )
     assert existing_event.scalar_one_or_none() is None
+
+
+@pytest.mark.asyncio
+async def test_telegram_admin_approval_records_telegram_identity(db_session: AsyncSession):
+    user = User(id=1, name="User", email="user@example.com", password_hash="hash")
+    submission = EventSubmission(
+        id=1,
+        user_id=user.id,
+        title="Telegram-approved concert",
+        starts_at=datetime.now(timezone.utc) + timedelta(days=12),
+        venue_name="Hall",
+        website_url="https://example.com/telegram-approved",
+        status=SubmissionStatus.PENDING,
+    )
+    second_submission = EventSubmission(
+        id=2,
+        user_id=user.id,
+        title="Second Telegram-approved concert",
+        starts_at=datetime.now(timezone.utc) + timedelta(days=13),
+        venue_name="Another Hall",
+        website_url="https://example.com/second-telegram-approved",
+        status=SubmissionStatus.PENDING,
+    )
+    db_session.add_all([user, submission, second_submission])
+    await db_session.commit()
+
+    service = EventSubmissionService(db_session)
+    reviewed = await service.approve_submission(
+        None, submission.id, telegram_admin_id=9876543210
+    )
+    second_reviewed = await service.approve_submission(
+        None, second_submission.id, telegram_admin_id=9876543210
+    )
+
+    assert reviewed.status == SubmissionStatus.APPROVED
+    assert reviewed.reviewed_by_admin_id is None
+    assert reviewed.reviewed_by_telegram_id == 9876543210
+    assert second_reviewed.status == SubmissionStatus.APPROVED
+    events = (await db_session.execute(select(Event))).scalars().all()
+    assert {event.kudago_id for event in events} == {-1, -2}
+
+
+@pytest.mark.asyncio
+async def test_registered_user_count_is_available_to_authenticated_profile(db_session: AsyncSession):
+    user = User(id=1, name="User", email="user@example.com", password_hash="hash")
+    db_session.add(user)
+    await db_session.commit()
+
+    assert await count_users(user, db_session) == {"count": 1}
+
+
+def test_internal_telegram_api_checks_shared_token_and_allowlist(monkeypatch):
+    monkeypatch.setattr(settings, "telegram_moderation_token", SecretStr("internal-secret"))
+    monkeypatch.setattr(settings, "telegram_admin_ids", [42])
+
+    _authorize_telegram_admin(42, "internal-secret")
+    with pytest.raises(HTTPException) as error:
+        _authorize_telegram_admin(43, "internal-secret")
+    assert error.value.status_code == 403
+    with pytest.raises(HTTPException) as error:
+        _authorize_telegram_admin(42, "wrong-secret")
+    assert error.value.status_code == 401

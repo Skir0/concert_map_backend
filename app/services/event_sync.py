@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
@@ -15,6 +16,17 @@ from app.schemas.kudago_event import (
 )
 
 logger = logging.getLogger(__name__)
+
+_ARTIST_PREFIX = re.compile(
+    r"^(?:концерт|выступление|шоу)\s+(?:группы|артиста|исполнителя)\s+"
+    r"[«\"„]?(.+?)[»\"”]?(?:\s*[-—:]\s*.+)?$",
+    re.IGNORECASE,
+)
+_ARTIST_SUFFIX = re.compile(
+    r"^(.+?)\s*[-—:]\s*(?:концерт|выступление|шоу|live|тур|"
+    r"концертная программа)\b.*$",
+    re.IGNORECASE,
+)
 
 
 class EventSyncService:
@@ -189,7 +201,13 @@ class EventSyncService:
             artist_name = participant.agent.title.strip()
             if artist_name:
                 return artist_name
-        return None
+
+        title = event_data.title.strip()
+        match = _ARTIST_PREFIX.fullmatch(title) or _ARTIST_SUFFIX.fullmatch(title)
+        if not match:
+            return None
+        artist_name = match.group(1).strip(" \t\r\n.,:;—–-«»\"'„”")
+        return artist_name or None
 
     @staticmethod
     def _get_event_city(

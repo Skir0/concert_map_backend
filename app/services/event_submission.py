@@ -91,12 +91,21 @@ class EventSubmissionService:
     async def get_submission(self, submission_id: int):
         return await self.db.get(EventSubmission, submission_id)
 
-    async def approve_submission(self, admin_user: User, submission_id: int) -> EventSubmission:
+    async def approve_submission(
+        self,
+        admin_user: User | None,
+        submission_id: int,
+        telegram_admin_id: int | None = None,
+    ) -> EventSubmission:
+        self._validate_reviewer(admin_user, telegram_admin_id)
         submission = await self.db.get(EventSubmission, submission_id)
         if submission is None:
             raise HTTPException(status_code=404, detail="Submission not found")
         if submission.status != SubmissionStatus.PENDING:
             raise HTTPException(status_code=409, detail="Submission has already been reviewed")
+        submitting_user = await self.db.get(User, submission.user_id)
+        if submitting_user is None:
+            raise HTTPException(status_code=404, detail="Submission author not found")
 
         duplicate_event = await self._find_duplicate({
             "title": submission.title,
@@ -107,13 +116,13 @@ class EventSubmissionService:
         if duplicate_event is not None:
             submission.status = SubmissionStatus.REJECTED
             submission.rejection_reason = "Дубликат существующего события"
-            submission.reviewed_by_admin_id = admin_user.id
+            self._set_reviewer(submission, admin_user, telegram_admin_id)
             submission.reviewed_at = datetime.now(timezone.utc)
             await self.db.commit()
             raise HTTPException(status_code=409, detail="Такое событие уже существует в базе данных")
 
         event = Event(
-            kudago_id=0,
+            kudago_id=-submission.id,
             title=submission.title,
             starts_at=submission.starts_at,
             place_name=submission.venue_name,
@@ -127,10 +136,10 @@ class EventSubmissionService:
         await self.db.flush()
 
         submission.status = SubmissionStatus.APPROVED
-        submission.reviewed_by_admin_id = admin_user.id
+        self._set_reviewer(submission, admin_user, telegram_admin_id)
         submission.reviewed_at = datetime.now(timezone.utc)
 
-        submission.user.experience_points += XP_FOR_APPROVED_EVENT
+        submitting_user.experience_points += XP_FOR_APPROVED_EVENT
         log = UserExperienceLog(
             user_id=submission.user_id,
             source_type="event_submission_approved",
@@ -143,7 +152,14 @@ class EventSubmissionService:
         await self.db.refresh(submission)
         return submission
 
-    async def reject_submission(self, admin_user: User, submission_id: int, rejection_reason: str) -> EventSubmission:
+    async def reject_submission(
+        self,
+        admin_user: User | None,
+        submission_id: int,
+        rejection_reason: str,
+        telegram_admin_id: int | None = None,
+    ) -> EventSubmission:
+        self._validate_reviewer(admin_user, telegram_admin_id)
         submission = await self.db.get(EventSubmission, submission_id)
         if submission is None:
             raise HTTPException(status_code=404, detail="Submission not found")
@@ -151,11 +167,28 @@ class EventSubmissionService:
             raise HTTPException(status_code=409, detail="Submission has already been reviewed")
         submission.status = SubmissionStatus.REJECTED
         submission.rejection_reason = rejection_reason.strip()
-        submission.reviewed_by_admin_id = admin_user.id
+        self._set_reviewer(submission, admin_user, telegram_admin_id)
         submission.reviewed_at = datetime.now(timezone.utc)
         await self.db.commit()
         await self.db.refresh(submission)
         return submission
+
+    @staticmethod
+    def _validate_reviewer(
+        admin_user: User | None,
+        telegram_admin_id: int | None,
+    ) -> None:
+        if (admin_user is None) == (telegram_admin_id is None):
+            raise ValueError("Exactly one administrator identity is required")
+
+    @staticmethod
+    def _set_reviewer(
+        submission: EventSubmission,
+        admin_user: User | None,
+        telegram_admin_id: int | None,
+    ) -> None:
+        submission.reviewed_by_admin_id = admin_user.id if admin_user else None
+        submission.reviewed_by_telegram_id = telegram_admin_id
 
     async def _find_duplicate(self, payload: dict):
         title = (payload.get("title") or "").strip().lower()
@@ -192,4 +225,3 @@ class EventSubmissionService:
             "experience_points": user.experience_points,
             "logs": logs.scalars().all(),
         }
-

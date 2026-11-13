@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 from itsdangerous import URLSafeTimedSerializer
 
@@ -20,12 +22,15 @@ async def send_email(recipient: str, subject: str, body: str) -> None:
         MAIL_STARTTLS=False,
         MAIL_SSL_TLS=True,
     ))
-    await mail.send_message(MessageSchema(
-        subject=subject,
-        recipients=[recipient],
-        body=body,
-        subtype=MessageType.plain,
-    ))
+    await asyncio.wait_for(
+        mail.send_message(MessageSchema(
+            subject=subject,
+            recipients=[recipient],
+            body=body,
+            subtype=MessageType.plain,
+        )),
+        timeout=15,
+    )
 
 
 async def send_verification_email(user: User) -> None:

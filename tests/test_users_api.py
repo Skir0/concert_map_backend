@@ -26,6 +26,7 @@ async def test_user_crud(database_client):
     })).status_code == 200
     user["virify"] = True
     assert (await client.post("/api/auth/login", json=credentials)).status_code == 200
+    assert (await client.get("/api/users/count")).json() == {"count": 1}
     assert (await client.get("/api/users")).status_code == 403
     assert (await client.get(f"/api/users/{user_id}")).status_code == 403
 

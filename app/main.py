@@ -26,6 +26,7 @@ from app.api.users import router as users_router
 from app.api.admin import router as admin_router
 from app.api.events import router as events_router
 from app.api.event_admin import router as event_admin_router
+from app.api.telegram_moderation import router as telegram_moderation_router
 
 
 @asynccontextmanager
@@ -159,6 +160,7 @@ app.include_router(users_router)
 app.include_router(admin_router)
 app.include_router(events_router)
 app.include_router(event_admin_router)
+app.include_router(telegram_moderation_router)
 
 
 @app.get("/")
