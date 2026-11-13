@@ -63,6 +63,7 @@ alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
 | `role_permissions` | Связь ролей и прав | Составной первичный ключ |
 | `admin_audit_logs` | Журнал административных изменений | `actor_user_id` → `users.id`; `before`/`after` — JSON |
 | `event_admin_events` | Закрепление событий за event-admin | Составной первичный ключ; индекс по `event_id` |
+| `news` | Новости, привязанные к событиям | `event_id` → `events.id` с `ON DELETE CASCADE`; `event_admin_id` → `users.id` с `ON DELETE SET NULL`; `url` опционален |
 
 Полная ER-диаграмма — [`uml/schema.svg`](uml/schema.svg), исходник —
 [`uml/schema.puml`](uml/schema.puml).
