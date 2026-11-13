@@ -696,6 +696,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/users/me/news:
+    get:
+      tags:
+      - Users
+      summary: List My News
+      description: Новости событий, на которые у текущего пользователя есть заявка.
+      operationId: list_my_news_api_users_me_news_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsResponse'
+                title: Response List My News Api Users Me News Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/users/me/groups:
     get:
       tags:
@@ -1497,6 +1548,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+
+
+  /api/events/{event_id}/news:
+    get:
+      tags:
+        - Frontend Events
+      summary: Get Event news
+      description: Отдаёт новости события по внутреннему идентификатору. Если событие существует, но новостей нет, возвращается пустой список.
+      operationId: get_event_api_events__event_id__news_get
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsResponse'
+        '404':
+          description: Event not found
   /api/event-admin/events:
     get:
       tags:
@@ -1572,6 +1650,115 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/event-admin/events/{event_id}/news:
+    post:
+      tags:
+      - Event Admin
+      summary: Create Event News
+      operationId: create_event_news_api_event_admin_events__event_id__news_post
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsResponse'
+        '403':
+          description: Insufficient role or event access
+        '404':
+          description: Event not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/event-admin/events/{event_id}/news/{news_id}:
+    patch:
+      tags:
+      - Event Admin
+      summary: Update Event News
+      operationId: update_event_news_api_event_admin_events__event_id__news__news_id__patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      - name: news_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: News Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsResponse'
+        '403':
+          description: Insufficient role or event access
+        '404':
+          description: Event or news not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Event Admin
+      summary: Delete Event News
+      operationId: delete_event_news_api_event_admin_events__event_id__news__news_id__delete
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      - name: news_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: News Id
+      responses:
+        '204':
+          description: Successful Response
+        '403':
+          description: Insufficient role or event access
+        '404':
+          description: Event or news not found
   /:
     get:
       summary: Root
@@ -1889,6 +2076,72 @@ components:
       - longitude
       - event_url
       title: EventResponse
+    NewsCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Url
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      title: NewsCreate
+    NewsUpdate:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Title
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Url
+      additionalProperties: false
+      minProperties: 1
+      type: object
+      title: NewsUpdate
+    NewsResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        title:
+          type: string
+          title: Title
+        event_id:
+          type: integer
+          title: Event Id
+        event_admin_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Event Admin Id
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+      type: object
+      required:
+      - id
+      - title
+      - event_id
+      - event_admin_id
+      - url
+      title: NewsResponse
     EventSubmissionAdminRead:
       properties:
         id:

@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
+from app.models.news import News
 from app.models.rbac import Role, event_admin_events, user_roles
 from app.models.user import User
 
@@ -67,4 +68,53 @@ class EventAdminService:
     async def delete_event(self, user: User, event_id: int) -> None:
         event = await self.ensure_event_access(user, event_id)
         await self.db.delete(event)
+        await self.db.commit()
+
+    async def create_news(
+        self,
+        user: User,
+        event_id: int,
+        *,
+        title: str,
+        url: str | None,
+    ) -> News:
+        await self.ensure_event_access(user, event_id)
+        news = News(
+            title=title,
+            event_id=event_id,
+            event_admin_id=user.id,
+            url=url,
+        )
+        self.db.add(news)
+        await self.db.commit()
+        await self.db.refresh(news)
+        return news
+
+    async def update_news(
+        self,
+        user: User,
+        event_id: int,
+        news_id: int,
+        **changes,
+    ) -> News:
+        await self.ensure_event_access(user, event_id)
+        news = await self.db.scalar(
+            select(News).where(News.id == news_id, News.event_id == event_id)
+        )
+        if news is None:
+            raise LookupError("News not found")
+        for field, value in changes.items():
+            setattr(news, field, value)
+        await self.db.commit()
+        await self.db.refresh(news)
+        return news
+
+    async def delete_news(self, user: User, event_id: int, news_id: int) -> None:
+        await self.ensure_event_access(user, event_id)
+        news = await self.db.scalar(
+            select(News).where(News.id == news_id, News.event_id == event_id)
+        )
+        if news is None:
+            raise LookupError("News not found")
+        await self.db.delete(news)
         await self.db.commit()

@@ -59,6 +59,34 @@ docker compose down -v
 Backend стартует только после healthcheck PostgreSQL. При старте выполняется
 `alembic upgrade head`, затем запускается Uvicorn на `0.0.0.0:8000`.
 
+После применения миграций на чистой базе автоматически добавляются демо-данные
+для разработки: три пользователя, два события, две группы, заявки, связь
+event-admin с событиями, предложение события и записи опыта/синхронизации.
+Seed-миграция выполняется один раз для конкретной базы и пропускается, если
+демо-пользователи уже существуют. Данные для входа:
+
+| Email | Пароль | Роль |
+| --- | --- | --- |
+| `admin@example.com` | `admin1234` | `admin` |
+| `user@example.com` | `user1234` | `user` |
+| `event-admin@example.com` | `eventadmin1234` | `event-admin` |
+
+Это тестовые учётные записи — не используйте их в рабочей среде.
+
+Event-admin управляет новостями только закреплённых событий, admin имеет
+глобальный доступ, а обычный user может только читать новости доступных ему
+событий через `/api/users/me/news`. Пример создания новости:
+
+```bash
+curl -X POST http://localhost:8000/api/event-admin/events/1/news \
+  -H 'Content-Type: application/json' \
+  -H 'Cookie: users_access_token=<cookie-after-login>' \
+  -d '{"title":"Изменение времени начала","url":"https://example.com/news"}'
+```
+
+Примеры чтения, изменения и удаления находятся в
+[`tests/endpoints.http`](../tests/endpoints.http).
+
 ## Переменные окружения
 
 | Переменная | Обязательна | Назначение |
