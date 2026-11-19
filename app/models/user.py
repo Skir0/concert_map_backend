@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from app.models.application import Application
     from app.models.event import Event
     from app.models.event_submission import EventSubmission
+    from app.models.news import News
     from app.models.rbac import Role, event_admin_events
     from app.models.user_experience_log import UserExperienceLog
 
@@ -40,6 +41,10 @@ class User(Base):
     reviewed_event_submissions: Mapped[list[EventSubmission]] = relationship(
         foreign_keys="EventSubmission.reviewed_by_admin_id",
         back_populates="reviewer",
+    )
+    created_news: Mapped[list[News]] = relationship(
+        back_populates="event_admin",
+        passive_deletes=True,
     )
     experience_logs: Mapped[list[UserExperienceLog]] = relationship(
         back_populates="user",

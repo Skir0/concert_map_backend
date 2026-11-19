@@ -82,7 +82,7 @@ async def test_event_admin_router_allows_event_admin_and_admin(database_client):
         session.add_all([regular_user, scoped_admin, global_admin])
         await session.flush()
 
-        session.execute(event_admin_events.insert().values(user_id=scoped_admin.id, event_id=1))
+        await session.execute(event_admin_events.insert().values(user_id=scoped_admin.id, event_id=1))
 
         regular_id = regular_user.id
         scoped_id = scoped_admin.id

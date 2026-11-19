@@ -35,6 +35,6 @@ async def send_email(recipient: str, subject: str, body: str) -> None:
 
 async def send_verification_email(user: User) -> None:
     token = serializer.dumps(user.id)
-    url = f"{settings.base_url.rstrip('/')}/api/auth/verify-email?token={token}"
+    url = f"{settings.base_url.rstrip('/')}/account/verify-email?token={token}"
     await send_email(user.email, "Подтверждение регистрации",
                      f"Для завершения регистрации откройте ссылку: {url}\nСсылка действует 1 час.")

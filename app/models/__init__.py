@@ -5,6 +5,7 @@ from app.models.group import Group
 from app.models.user import User
 from app.models.user_experience_log import UserExperienceLog
 from app.models.sync_run import SyncRun
+from app.models.news import News
 from app.models.rbac import AdminAuditLog, Permission, Role, event_admin_events
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "User",
     "UserExperienceLog",
     "SyncRun",
+    "News",
     "Role",
     "Permission",
     "AdminAuditLog",

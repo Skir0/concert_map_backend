@@ -5,6 +5,7 @@ from app.db.database import get_db
 from app.models.user import User
 from app.schemas.admin import EventAdminUpdate
 from app.schemas.db_event import EventResponse
+from app.schemas.news import NewsCreate, NewsResponse, NewsUpdate
 from app.services.event_admin import EventAdminService
 
 
@@ -43,5 +44,73 @@ async def delete_managed_event(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
     service = EventAdminService(db)
     await service.delete_event(user, event_id)
+    return None
+
+
+@router.post(
+    "/events/{event_id}/news",
+    response_model=NewsResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_event_news(
+    event_id: int,
+    data: NewsCreate,
+    user: User = Depends(require_any_role("event-admin", "admin")),
+    db=Depends(get_db),
+):
+    if not await user_can_manage_event(user, event_id, db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
+    try:
+        return await EventAdminService(db).create_news(
+            user,
+            event_id,
+            title=data.title,
+            url=data.url,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.patch("/events/{event_id}/news/{news_id}", response_model=NewsResponse)
+async def update_event_news(
+    event_id: int,
+    news_id: int,
+    data: NewsUpdate,
+    user: User = Depends(require_any_role("event-admin", "admin")),
+    db=Depends(get_db),
+):
+    if not await user_can_manage_event(user, event_id, db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
+    try:
+        return await EventAdminService(db).update_news(
+            user,
+            event_id,
+            news_id,
+            **data.model_dump(exclude_unset=True),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/events/{event_id}/news/{news_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_event_news(
+    event_id: int,
+    news_id: int,
+    user: User = Depends(require_any_role("event-admin", "admin")),
+    db=Depends(get_db),
+):
+    if not await user_can_manage_event(user, event_id, db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
+    try:
+        await EventAdminService(db).delete_news(user, event_id, news_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return None
 

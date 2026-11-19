@@ -40,8 +40,12 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="ConcertMap API",
     description=(
-        "Backend API сервиса ConcertMap для поиска событий, управления группами "
-        "и синхронизации данных с KudaGo."
+        "REST API сервиса ConcertMap: события, группы, заявки, пользователи, "
+        "модерация и синхронизация с KudaGo. Аутентификация — HttpOnly-cookie "
+        "`users_access_token` (JWT, HS256), которую устанавливает "
+        "`POST /api/auth/login`. Ошибки — `{\"detail\": \"...\"}` (FastAPI), "
+        "HTTP 422 — ошибки валидации. Спецификация сгенерирована из приложения "
+        "(`GET /openapi.json`); при изменении маршрутов файл перегенерируется."
     ),
     version="1.0.0",
     lifespan=lifespan,
@@ -80,6 +84,10 @@ app = FastAPI(
         {
             "name": "Sync",
             "description": "Синхронизация событий из KudaGo.",
+        },
+        {
+            "name": "system",
+            "description": "Проверка доступности сервера.",
         },
     ],
 )
@@ -173,8 +181,16 @@ async def root():
     }
 
 
-@app.get("/health")
+@app.get("/health", tags=["system"])
 async def health():
+    return {
+        "status": "ok",
+    }
+
+
+@app.get("/api/health", tags=["system"])
+async def api_health():
+    """Проверка доступности сервера. Контракт — api/openapi.yaml."""
     return {
         "status": "ok",
     }

@@ -34,6 +34,21 @@ async def account_page():
     })
 
 
+@router.get("/account/verify-email", include_in_schema=False)
+async def verify_email_page():
+    return FileResponse(
+        Path(__file__).resolve().parents[1] / "static" / "verify-email.html",
+        headers={
+            "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+            "Content-Security-Policy": "default-src 'self'; script-src 'unsafe-inline'; "
+                                       "style-src 'unsafe-inline'; connect-src 'self'; "
+                                       "img-src 'self' data:; form-action 'self'; "
+                                       "base-uri 'none'; frame-ancestors 'none'",
+        },
+    )
+
+
 @router.post("/api/auth/change-email/request", status_code=202)
 async def request_email_change(data: EmailChangeRequest, response: Response,
                                user: User = Depends(get_current_user),

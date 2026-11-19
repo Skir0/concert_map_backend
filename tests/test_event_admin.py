@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.core.dependencies import user_can_manage_event
 from app.models import Event, User
-from app.models.rbac import Role, event_admin_events, user_roles
+from app.models.rbac import Role, event_admin_events
 from app.services.events import EventService
 
 
@@ -15,7 +15,10 @@ async def test_event_admin_manages_only_assigned_events(database_client):
 
     async with sessions.begin() as session:
         user_role = await session.scalar(select(Role).where(Role.name == "user"))
-        assert user_role is not None
+        if user_role is None:
+            user_role = Role(name="user")
+            session.add(user_role)
+            await session.flush()
 
         event_1 = Event(id=201, kudago_id=201, title="Alpha", starts_at=datetime(2026, 11, 10, tzinfo=timezone.utc))
         event_2 = Event(id=202, kudago_id=202, title="Beta", starts_at=datetime(2026, 11, 12, tzinfo=timezone.utc))
@@ -39,11 +42,9 @@ async def test_event_admin_manages_only_assigned_events(database_client):
         session.add_all([manager, outsider])
         await session.flush()
 
-        session.execute(event_admin_events.insert().values(user_id=manager.id, event_id=event_1.id))
-        session.execute(user_roles.insert().values(user_id=manager.id, role_id=user_role.id))
-        session.execute(user_roles.insert().values(user_id=outsider.id, role_id=user_role.id))
+        await session.execute(event_admin_events.insert().values(user_id=manager.id, event_id=event_1.id))
 
-    async with sessions.begin() as session:
+    async with sessions() as session:
         manager_db = await session.get(User, manager.id)
         outsider_db = await session.get(User, outsider.id)
         assert manager_db is not None
@@ -73,7 +74,10 @@ async def test_event_admin_is_not_global_admin(database_client):
 
     async with sessions.begin() as session:
         user_role = await session.scalar(select(Role).where(Role.name == "user"))
-        assert user_role is not None
+        if user_role is None:
+            user_role = Role(name="user")
+            session.add(user_role)
+            await session.flush()
 
         event = Event(id=203, kudago_id=203, title="Gamma", starts_at=datetime(2026, 11, 15, tzinfo=timezone.utc))
         user = User(
@@ -86,7 +90,7 @@ async def test_event_admin_is_not_global_admin(database_client):
         session.add_all([event, user])
         await session.flush()
 
-        session.execute(event_admin_events.insert().values(user_id=user.id, event_id=event.id))
+        await session.execute(event_admin_events.insert().values(user_id=user.id, event_id=event.id))
 
     async with sessions.begin() as session:
         user_db = await session.get(User, user.id)

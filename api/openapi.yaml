@@ -1,0 +1,2841 @@
+openapi: 3.1.0
+info:
+  title: ConcertMap API
+  description: 'REST API сервиса ConcertMap: события, группы, заявки, пользователи, модерация и синхронизация с KudaGo. Аутентификация — HttpOnly-cookie `users_access_token` (JWT, HS256), которую устанавливает `POST /api/auth/login`. Ошибки — `{"detail": "..."}` (FastAPI), HTTP 422 — ошибки валидации. Спецификация сгенерирована из приложения (`GET /openapi.json`); при изменении маршрутов файл перегенерируется.'
+  version: 1.0.0
+paths:
+  /api/kudago/events/:
+    get:
+      tags:
+      - KudaGo Events
+      summary: Get Events
+      description: Проксирует запрос страницы событий в KudaGo.
+      operationId: get_events_api_kudago_events__get
+      parameters:
+      - name: city
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Код города KudaGo, например msk
+          title: City
+        description: Код города KudaGo, например msk
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/kudago/events/{event_id}:
+    get:
+      tags:
+      - KudaGo Events
+      summary: Get Event
+      description: Проксирует запрос одного события в KudaGo.
+      operationId: get_event_api_kudago_events__event_id__get
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/db/events/:
+    get:
+      tags:
+      - DB Events
+      summary: Get Events
+      description: Отдаёт события из локальной БД с фильтрами и пагинацией.
+      operationId: get_events_api_db_events__get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: starts_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Starts From
+      - name: starts_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Starts To
+      - name: city
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 64
+          - type: 'null'
+          title: City
+      - name: title
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+          title: Title
+      - name: artist
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+          title: Artist
+      - name: place
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+          title: Place
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventResponse'
+                title: Response Get Events Api Db Events  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/db/events/{event_id}:
+    get:
+      tags:
+      - DB Events
+      summary: Get Event
+      description: Отдаёт одно событие из локальной БД.
+      operationId: get_event_api_db_events__event_id__get
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/db/events/{event_id}/posts:
+    get:
+      tags:
+      - DB Events
+      summary: Get Event Posts
+      description: Отдаёт публикации соцсетей, сохранённые для события.
+      operationId: get_event_posts_api_db_events__event_id__posts_get
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SocialPostResponse'
+                title: Response Get Event Posts Api Db Events  Event Id  Posts Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/sync/kudago:
+    post:
+      tags:
+      - Sync
+      summary: Sync Kudago All
+      description: 'Детерминированно синхронизирует все события из KudaGo в БД.
+
+
+        Запрос блокируется до полного завершения синхронизации
+
+        и возвращает итоговый результат.'
+      operationId: sync_kudago_all_api_sync_kudago_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/sync/kudago/{city}:
+    post:
+      tags:
+      - Sync
+      summary: Sync Kudago City
+      description: 'Детерминированно синхронизирует события одного города в БД.
+
+
+        Запрос блокируется до полного завершения синхронизации
+
+        и возвращает итоговый результат.'
+      operationId: sync_kudago_city_api_sync_kudago__city__post
+      parameters:
+      - name: city
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 32
+          title: City
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/sync/kudago/{sync_id}:
+    get:
+      tags:
+      - Sync
+      summary: Get Sync Status
+      description: Возвращает состояние запуска синхронизации по его идентификатору.
+      operationId: get_sync_status_api_sync_kudago__sync_id__get
+      parameters:
+      - name: sync_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Sync Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/register:
+    post:
+      tags:
+      - Auth
+      summary: Register
+      operationId: register_api_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/verify-email:
+    get:
+      tags:
+      - Auth
+      summary: Verify Email
+      operationId: verify_email_api_auth_verify_email_get
+      parameters:
+      - name: token
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Login
+      operationId: login_api_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/me:
+    get:
+      tags:
+      - Auth
+      summary: Me
+      operationId: me_api_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+      security:
+      - APIKeyCookie: []
+  /api/auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: Logout
+      operationId: logout_api_auth_logout_post
+      responses:
+        '204':
+          description: Successful Response
+  /api/auth/change-email/request:
+    post:
+      tags:
+      - Account changes
+      summary: Request Email Change
+      operationId: request_email_change_api_auth_change_email_request_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeRequest'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - APIKeyCookie: []
+  /api/auth/change-password/request:
+    post:
+      tags:
+      - Account changes
+      summary: Request Password Change
+      operationId: request_password_change_api_auth_change_password_request_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordCheck'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - APIKeyCookie: []
+  /api/auth/change-email/confirm:
+    post:
+      tags:
+      - Account changes
+      summary: Confirm Email Change
+      operationId: confirm_email_change_api_auth_change_email_confirm_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeConfirmation'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/change-password/confirm:
+    post:
+      tags:
+      - Account changes
+      summary: Confirm Password Change
+      operationId: confirm_password_change_api_auth_change_password_confirm_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeConfirmation'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/db/groups/:
+    post:
+      tags:
+      - DB Groups
+      summary: Create Group
+      operationId: create_group_api_db_groups__post
+      security:
+      - APIKeyCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGroupRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMembershipResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - DB Groups
+      summary: List Groups
+      operationId: list_groups_api_db_groups__get
+      parameters:
+      - name: event_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GroupResponse'
+                title: Response List Groups Api Db Groups  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/db/groups/{group_id}/applications:
+    post:
+      tags:
+      - DB Groups
+      summary: Join Group
+      operationId: join_group_api_db_groups__group_id__applications_post
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          maximum: 2147483647
+          exclusiveMinimum: 0
+          title: Group Id
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMembershipResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/users:
+    get:
+      tags:
+      - Users
+      summary: List Users
+      operationId: list_users_api_users_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserResponse'
+                title: Response List Users Api Users Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/users/me/events:
+    get:
+      tags:
+      - Users
+      summary: List My Events
+      description: Концерты, на которые у текущего пользователя есть заявка.
+      operationId: list_my_events_api_users_me_events_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventResponse'
+                title: Response List My Events Api Users Me Events Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/users/me/news:
+    get:
+      tags:
+      - Users
+      summary: List My News
+      description: Новости событий, на которые у текущего пользователя есть заявка.
+      operationId: list_my_news_api_users_me_news_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsResponse'
+                title: Response List My News Api Users Me News Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/users/me/groups:
+    get:
+      tags:
+      - Users
+      summary: List My Groups
+      description: Группы, в которых состоит текущий пользователь.
+      operationId: list_my_groups_api_users_me_groups_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GroupResponse'
+                title: Response List My Groups Api Users Me Groups Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/users/me/name:
+    patch:
+      tags:
+      - Users
+      summary: Update My Name
+      operationId: update_my_name_api_users_me_name_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserNameUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - APIKeyCookie: []
+  /api/users/me/age:
+    patch:
+      tags:
+      - Users
+      summary: Update My Age
+      operationId: update_my_age_api_users_me_age_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserAgeUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - APIKeyCookie: []
+  /api/users/me/city:
+    patch:
+      tags:
+      - Users
+      summary: Update My City
+      operationId: update_my_city_api_users_me_city_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCityUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - APIKeyCookie: []
+  /api/users/me/event-submissions:
+    post:
+      tags:
+      - Users
+      summary: Create Event Submission
+      operationId: create_event_submission_api_users_me_event_submissions_post
+      security:
+      - APIKeyCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventSubmissionCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubmissionCreateResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Users
+      summary: List My Event Submissions
+      operationId: list_my_event_submissions_api_users_me_event_submissions_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventSubmissionRead'
+                title: Response List My Event Submissions Api Users Me Event Submissions Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/users/me/event-submissions/{submission_id}:
+    get:
+      tags:
+      - Users
+      summary: Get My Event Submission
+      operationId: get_my_event_submission_api_users_me_event_submissions__submission_id__get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Submission Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubmissionRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/users/{user_id}:
+    get:
+      tags:
+      - Users
+      summary: Get User
+      operationId: get_user_api_users__user_id__get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Users
+      summary: Delete User
+      operationId: delete_user_api_users__user_id__delete
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/event-submissions:
+    get:
+      tags:
+      - Admin
+      summary: List Event Submissions
+      operationId: list_event_submissions_api_admin_event_submissions_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventSubmissionAdminRead'
+                title: Response List Event Submissions Api Admin Event Submissions Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/event-submissions/{submission_id}:
+    get:
+      tags:
+      - Admin
+      summary: Get Event Submission Detail
+      operationId: get_event_submission_detail_api_admin_event_submissions__submission_id__get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Submission Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubmissionAdminRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/event-submissions/{submission_id}/approve:
+    patch:
+      tags:
+      - Admin
+      summary: Approve Event Submission
+      operationId: approve_event_submission_api_admin_event_submissions__submission_id__approve_patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Submission Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubmissionAdminRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/event-submissions/{submission_id}/reject:
+    patch:
+      tags:
+      - Admin
+      summary: Reject Event Submission
+      operationId: reject_event_submission_api_admin_event_submissions__submission_id__reject_patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Submission Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventSubmissionReviewAction'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubmissionAdminRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/users:
+    get:
+      tags:
+      - Admin
+      summary: List Users
+      operationId: list_users_api_admin_users_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserResponse'
+                title: Response List Users Api Admin Users Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/users/{user_id}:
+    get:
+      tags:
+      - Admin
+      summary: Get User Detail
+      operationId: get_user_detail_api_admin_users__user_id__get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/groups:
+    get:
+      tags:
+      - Admin
+      summary: List Groups
+      operationId: list_groups_api_admin_groups_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 2147483647
+            exclusiveMinimum: 0
+          - type: 'null'
+          title: Event Id
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminGroupDetail'
+                title: Response List Groups Api Admin Groups Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/groups/{group_id}:
+    get:
+      tags:
+      - Admin
+      summary: Get Group Detail
+      operationId: get_group_detail_api_admin_groups__group_id__get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Group Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminGroupDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - Admin
+      summary: Update Group
+      operationId: update_group_api_admin_groups__group_id__patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Group Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminGroupUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/applications/{application_id}:
+    patch:
+      tags:
+      - Admin
+      summary: Update Application Group
+      operationId: update_application_group_api_admin_applications__application_id__patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: application_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Application Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminApplicationUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/events/cities:
+    get:
+      tags:
+      - Frontend Events
+      summary: Get Cities
+      description: Отдаёт список городов со счётчиком событий (для фильтров карты).
+      operationId: get_cities_api_events_cities_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/CityCount'
+                type: array
+                title: Response Get Cities Api Events Cities Get
+  /api/events/upcoming:
+    get:
+      tags:
+      - Frontend Events
+      summary: Get Upcoming Events
+      description: Отдаёт ближайшие валидные события (от сейчас до трёх месяцев).
+      operationId: get_upcoming_events_api_events_upcoming_get
+      parameters:
+      - name: city
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 64
+          - type: 'null'
+          description: Название города (регистронезависимое точное совпадение)
+          title: City
+        description: Название города (регистронезависимое точное совпадение)
+      - name: date_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Начало периода (по умолчанию — сейчас)
+          title: Date From
+        description: Начало периода (по умолчанию — сейчас)
+      - name: date_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Конец периода (по умолчанию — три месяца вперёд)
+          title: Date To
+        description: Конец периода (по умолчанию — три месяца вперёд)
+      - name: limit
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 1000
+            minimum: 1
+          - type: 'null'
+          description: Максимум событий в ответе
+          title: Limit
+        description: Максимум событий в ответе
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Сколько событий пропустить
+          default: 0
+          title: Offset
+        description: Сколько событий пропустить
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FrontendEventsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/events:
+    get:
+      tags:
+      - Frontend Events
+      summary: Get All Events
+      description: 'Отдаёт валидные события из БД.
+
+
+        Дата проведения попадает в диапазон [date_from, date_to]
+
+        включительно; даты в ответе имеют формат ДД.ММ.ГГГГ ЧЧ:ММ.
+
+        Без limit/offset возвращает все подходящие события за один запрос.'
+      operationId: get_all_events_api_events_get
+      parameters:
+      - name: city
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 64
+          - type: 'null'
+          description: Название города (регистронезависимое точное совпадение)
+          title: City
+        description: Название города (регистронезависимое точное совпадение)
+      - name: date_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Начало периода проведения события, например 2026-10-01
+          title: Date From
+        description: Начало периода проведения события, например 2026-10-01
+      - name: date_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Конец периода проведения события, например 31.10.2026
+          title: Date To
+        description: Конец периода проведения события, например 31.10.2026
+      - name: limit
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 1000
+            minimum: 1
+          - type: 'null'
+          description: Максимум событий в ответе (по умолчанию — все)
+          title: Limit
+        description: Максимум событий в ответе (по умолчанию — все)
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Сколько событий пропустить
+          default: 0
+          title: Offset
+        description: Сколько событий пропустить
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FrontendEventsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/events/{event_id}:
+    get:
+      tags:
+      - Frontend Events
+      summary: Get Event
+      description: Отдаёт одно валидное событие по внутреннему идентификатору.
+      operationId: get_event_api_events__event_id__get
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FrontendEventResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+
+
+  /api/events/{event_id}/news:
+    get:
+      tags:
+        - Frontend Events
+      summary: Get Event news
+      description: Отдаёт новости события по внутреннему идентификатору. Если событие существует, но новостей нет, возвращается пустой список.
+      operationId: get_event_api_events__event_id__news_get
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsResponse'
+        '404':
+          description: Event not found
+  /api/event-admin/events:
+    get:
+      tags:
+      - Event Admin
+      summary: List Managed Events
+      operationId: list_managed_events_api_event_admin_events_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/EventResponse'
+                type: array
+                title: Response List Managed Events Api Event Admin Events Get
+      security:
+      - APIKeyCookie: []
+  /api/event-admin/events/{event_id}:
+    patch:
+      tags:
+      - Event Admin
+      summary: Update Managed Event
+      operationId: update_managed_event_api_event_admin_events__event_id__patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventAdminUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Event Admin
+      summary: Delete Managed Event
+      operationId: delete_managed_event_api_event_admin_events__event_id__delete
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/event-admin/events/{event_id}/news:
+    post:
+      tags:
+      - Event Admin
+      summary: Create Event News
+      operationId: create_event_news_api_event_admin_events__event_id__news_post
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsResponse'
+        '403':
+          description: Insufficient role or event access
+        '404':
+          description: Event not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/event-admin/events/{event_id}/news/{news_id}:
+    patch:
+      tags:
+      - Event Admin
+      summary: Update Event News
+      operationId: update_event_news_api_event_admin_events__event_id__news__news_id__patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      - name: news_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: News Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsResponse'
+        '403':
+          description: Insufficient role or event access
+        '404':
+          description: Event or news not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Event Admin
+      summary: Delete Event News
+      operationId: delete_event_news_api_event_admin_events__event_id__news__news_id__delete
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      - name: news_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: News Id
+      responses:
+        '204':
+          description: Successful Response
+        '403':
+          description: Insufficient role or event access
+        '404':
+          description: Event or news not found
+  /:
+    get:
+      summary: Root
+      operationId: root__get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /health:
+    get:
+      tags:
+      - system
+      summary: Health
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/health:
+    get:
+      tags:
+      - system
+      summary: Api Health
+      description: Проверка доступности сервера. Контракт — api/openapi.yaml.
+      operationId: api_health_api_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+components:
+  schemas:
+    AdminApplicationUpdate:
+      properties:
+        group_id:
+          anyOf:
+          - type: integer
+            maximum: 2147483647.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Group Id
+      additionalProperties: false
+      type: object
+      required:
+      - group_id
+      title: AdminApplicationUpdate
+    AdminGroupDetail:
+      properties:
+        group:
+          $ref: '#/components/schemas/GroupResponse'
+        members:
+          items:
+            $ref: '#/components/schemas/UserResponse'
+          type: array
+          title: Members
+      type: object
+      required:
+      - group
+      - members
+      title: AdminGroupDetail
+    AdminGroupUpdate:
+      properties:
+        departure_city:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Departure City
+        shared_accommodation:
+          type: boolean
+          title: Shared Accommodation
+          default: false
+        average_age:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Average Age
+        max_people_count:
+          anyOf:
+          - type: integer
+            maximum: 2147483647.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Max People Count
+      additionalProperties: false
+      type: object
+      title: AdminGroupUpdate
+    AdminUserDetail:
+      properties:
+        user:
+          $ref: '#/components/schemas/UserResponse'
+        events:
+          items:
+            $ref: '#/components/schemas/EventResponse'
+          type: array
+          title: Events
+        groups:
+          items:
+            $ref: '#/components/schemas/GroupResponse'
+          type: array
+          title: Groups
+      type: object
+      required:
+      - user
+      - events
+      - groups
+      title: AdminUserDetail
+    ApplicationResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        event_id:
+          type: integer
+          title: Event Id
+        user_id:
+          type: integer
+          title: User Id
+        group_id:
+          type: integer
+          title: Group Id
+      type: object
+      required:
+      - id
+      - event_id
+      - user_id
+      - group_id
+      title: ApplicationResponse
+    ChangeConfirmation:
+      properties:
+        token:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Token
+      additionalProperties: false
+      type: object
+      required:
+      - token
+      title: ChangeConfirmation
+    CityCount:
+      properties:
+        city:
+          type: string
+          title: City
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - city
+      - count
+      title: CityCount
+      description: Город и число событий в нём (для фильтров карты).
+    CreateGroupRequest:
+      properties:
+        event_id:
+          type: integer
+          maximum: 2147483647.0
+          exclusiveMinimum: 0.0
+          title: Event Id
+        departure_city:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Departure City
+        shared_accommodation:
+          type: boolean
+          title: Shared Accommodation
+          default: false
+        average_age:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Average Age
+        max_people_count:
+          anyOf:
+          - type: integer
+            maximum: 2147483647.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Max People Count
+      additionalProperties: false
+      type: object
+      required:
+      - event_id
+      title: CreateGroupRequest
+    EmailChangeRequest:
+      properties:
+        current_password:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Current Password
+        new_email:
+          type: string
+          format: email
+          title: New Email
+      additionalProperties: false
+      type: object
+      required:
+      - current_password
+      - new_email
+      title: EmailChangeRequest
+    EventAdminUpdate:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Title
+        artist_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Artist Name
+        place_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Place Name
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        event_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Url
+        starts_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Starts At
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+      additionalProperties: false
+      type: object
+      title: EventAdminUpdate
+    EventResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        kudago_id:
+          type: integer
+          title: Kudago Id
+        artist_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Artist Name
+        title:
+          type: string
+          title: Title
+        starts_at:
+          type: string
+          format: date-time
+          title: Starts At
+        place_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Place Name
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+        event_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Url
+      type: object
+      required:
+      - id
+      - kudago_id
+      - artist_name
+      - title
+      - starts_at
+      - place_name
+      - city
+      - latitude
+      - longitude
+      - event_url
+      title: EventResponse
+    NewsCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Url
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      title: NewsCreate
+    NewsUpdate:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Title
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Url
+      additionalProperties: false
+      minProperties: 1
+      type: object
+      title: NewsUpdate
+    NewsResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        title:
+          type: string
+          title: Title
+        event_id:
+          type: integer
+          title: Event Id
+        event_admin_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Event Admin Id
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+      type: object
+      required:
+      - id
+      - title
+      - event_id
+      - event_admin_id
+      - url
+      title: NewsResponse
+    EventSubmissionAdminRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        user_id:
+          type: integer
+          title: User Id
+        title:
+          type: string
+          title: Title
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        starts_at:
+          type: string
+          format: date-time
+          title: Starts At
+        ends_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Ends At
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        venue_name:
+          type: string
+          title: Venue Name
+        venue_address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Venue Address
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+        website_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Website Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        organizer_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Organizer Name
+        artist_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Artist Name
+        source_type:
+          type: string
+          title: Source Type
+        status:
+          type: string
+          title: Status
+        rejection_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rejection Reason
+        reviewed_by_admin_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Reviewed By Admin Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        reviewed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Reviewed At
+        user_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Email
+        user_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Name
+      type: object
+      required:
+      - id
+      - user_id
+      - title
+      - starts_at
+      - venue_name
+      - source_type
+      - status
+      - created_at
+      title: EventSubmissionAdminRead
+    EventSubmissionCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        starts_at:
+          type: string
+          format: date-time
+          title: Starts At
+        ends_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Ends At
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        venue_name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Venue Name
+        venue_address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Venue Address
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+        website_url:
+          type: string
+          maxLength: 2048
+          minLength: 1
+          title: Website Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        organizer_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Organizer Name
+        artist_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Artist Name
+        source_type:
+          type: string
+          enum:
+          - site
+          - telegram
+          - manual
+          - api
+          title: Source Type
+          default: site
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - starts_at
+      - venue_name
+      - website_url
+      title: EventSubmissionCreate
+    EventSubmissionCreateResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        submission:
+          $ref: '#/components/schemas/EventSubmissionRead'
+      type: object
+      required:
+      - message
+      - submission
+      title: EventSubmissionCreateResponse
+    EventSubmissionRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        user_id:
+          type: integer
+          title: User Id
+        title:
+          type: string
+          title: Title
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        starts_at:
+          type: string
+          format: date-time
+          title: Starts At
+        ends_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Ends At
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        venue_name:
+          type: string
+          title: Venue Name
+        venue_address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Venue Address
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+        website_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Website Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        organizer_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Organizer Name
+        artist_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Artist Name
+        source_type:
+          type: string
+          title: Source Type
+        status:
+          type: string
+          title: Status
+        rejection_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rejection Reason
+        reviewed_by_admin_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Reviewed By Admin Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        reviewed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Reviewed At
+      type: object
+      required:
+      - id
+      - user_id
+      - title
+      - starts_at
+      - venue_name
+      - source_type
+      - status
+      - created_at
+      title: EventSubmissionRead
+    EventSubmissionReviewAction:
+      properties:
+        action:
+          type: string
+          enum:
+          - approve
+          - reject
+          title: Action
+        rejection_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rejection Reason
+      additionalProperties: false
+      type: object
+      required:
+      - action
+      title: EventSubmissionReviewAction
+    FrontendEventResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        kudago_id:
+          type: integer
+          title: Kudago Id
+        title:
+          type: string
+          title: Title
+        artist_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Artist Name
+        starts_at:
+          type: string
+          title: Starts At
+        place_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Place Name
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+        event_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Url
+      type: object
+      required:
+      - id
+      - kudago_id
+      - title
+      - starts_at
+      title: FrontendEventResponse
+      description: 'Событие для фронтенда: дата в формате ДД.ММ.ГГГГ ЧЧ:ММ.'
+    FrontendEventsResponse:
+      properties:
+        count:
+          type: integer
+          title: Count
+        events:
+          items:
+            $ref: '#/components/schemas/FrontendEventResponse'
+          type: array
+          title: Events
+      type: object
+      required:
+      - count
+      - events
+      title: FrontendEventsResponse
+      description: 'Полный ответ фронтенду: все валидные события за один запрос.'
+    GroupMembershipResponse:
+      properties:
+        group:
+          $ref: '#/components/schemas/GroupResponse'
+        application:
+          $ref: '#/components/schemas/ApplicationResponse'
+      type: object
+      required:
+      - group
+      - application
+      title: GroupMembershipResponse
+    GroupResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        event_id:
+          type: integer
+          title: Event Id
+        departure_city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Departure City
+        shared_accommodation:
+          type: boolean
+          title: Shared Accommodation
+        average_age:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Average Age
+        telegram_invite_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Telegram Invite Url
+        current_people_count:
+          type: integer
+          title: Current People Count
+        max_people_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max People Count
+      type: object
+      required:
+      - id
+      - event_id
+      - departure_city
+      - shared_accommodation
+      - average_age
+      - telegram_invite_url
+      - current_people_count
+      - max_people_count
+      title: GroupResponse
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LoginRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Password
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
+    PasswordChangeConfirmation:
+      properties:
+        token:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Token
+        new_password:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: New Password
+      additionalProperties: false
+      type: object
+      required:
+      - token
+      - new_password
+      title: PasswordChangeConfirmation
+    PasswordCheck:
+      properties:
+        current_password:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Current Password
+      additionalProperties: false
+      type: object
+      required:
+      - current_password
+      title: PasswordCheck
+    RegisterRequest:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Password
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        age:
+          type: integer
+          maximum: 2147483647.0
+          exclusiveMinimum: 0.0
+          title: Age
+        city:
+          type: string
+          minLength: 1
+          title: City
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - password
+      - name
+      - age
+      - city
+      title: RegisterRequest
+    SocialPostResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        platform:
+          type: string
+          title: Platform
+        title:
+          type: string
+          title: Title
+        url:
+          type: string
+          title: Url
+        published_at:
+          type: string
+          format: date-time
+          title: Published At
+      type: object
+      required:
+      - id
+      - platform
+      - title
+      - url
+      - published_at
+      title: SocialPostResponse
+    UserAgeUpdate:
+      properties:
+        age:
+          type: integer
+          maximum: 2147483647.0
+          exclusiveMinimum: 0.0
+          title: Age
+      additionalProperties: false
+      type: object
+      required:
+      - age
+      title: UserAgeUpdate
+    UserCityUpdate:
+      properties:
+        city:
+          type: string
+          minLength: 1
+          title: City
+      additionalProperties: false
+      type: object
+      required:
+      - city
+      title: UserCityUpdate
+    UserNameUpdate:
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Name
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: UserNameUpdate
+    UserResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        age:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Age
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        virify:
+          type: boolean
+          title: Virify
+      type: object
+      required:
+      - id
+      - name
+      - age
+      - city
+      - email
+      - virify
+      title: UserResponse
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    APIKeyCookie:
+      type: apiKey
+      in: cookie
+      name: users_access_token
+tags:
+- name: Auth
+  description: Регистрация, вход и завершение cookie-сессии.
+- name: Frontend Events
+  description: События и города для клиентского приложения.
+- name: DB Events
+  description: События, сохранённые в локальной базе данных.
+- name: KudaGo Events
+  description: Прокси-доступ к событиям внешнего API KudaGo.
+- name: DB Groups
+  description: Создание групп и присоединение к ним.
+- name: Users
+  description: Профили пользователей и личный кабинет.
+- name: Admin
+  description: Операции администратора, защищённые RBAC.
+- name: Sync
+  description: Синхронизация событий из KudaGo.
+- name: system
+  description: Проверка доступности сервера.
+servers:
+- url: /
+  description: Текущий сервер (локально — http://localhost:8000)

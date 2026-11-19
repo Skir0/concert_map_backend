@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Почта подтверждена — ConcertMap</title>
+  <style>
+    :root {
+      --page-bg: #27262a;
+      --page-bg-2: #1d1d21;
+      --panel-bg: #f4efe9;
+      --panel-border: rgba(38, 32, 34, 0.08);
+      --text: #1f1d1d;
+      --muted: #6b6461;
+      --primary: #d77967;
+      --primary-strong: #c5665d;
+      --shadow: 0 24px 48px rgba(15, 15, 20, 0.18);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: linear-gradient(180deg, var(--page-bg-2) 0%, var(--page-bg) 100%);
+      color: var(--text);
+      font: 16px/1.5 "Inter", "Segoe UI", sans-serif;
+    }
+    main {
+      width: min(100%, 560px);
+      background: var(--panel-bg);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      padding: 28px 30px 30px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(216, 122, 103, 0.10);
+      color: var(--primary-strong);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 3vw, 2.4rem);
+      line-height: 1.15;
+      letter-spacing: -0.04em;
+      color: #1d1b1a;
+    }
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.02rem;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">ConcertMap</div>
+      <h1 id="title">Почта подтверждена</h1>
+    </header>
+    <p id="message">Ваш email успешно подтверждён. Теперь можно войти в аккаунт.</p>
+  </main>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    const title = document.getElementById('title');
+    const message = document.getElementById('message');
+
+    async function confirmEmail() {
+      if (!token) {
+        title.textContent = 'Ошибка подтверждения';
+        message.textContent = 'В ссылке нет токена. Запросите новое письмо.';
+        return;
+      }
+      try {
+        const response = await fetch('/api/auth/verify-email?token=' + encodeURIComponent(token), {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store'
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(typeof data.detail === 'string' ? data.detail : 'Не удалось подтвердить почту.');
+        }
+        title.textContent = 'Почта подтверждена';
+        message.textContent = data.message || 'Ваш email успешно подтверждён. Теперь можно войти в аккаунт.';
+      } catch (error) {
+        title.textContent = 'Ошибка подтверждения';
+        message.textContent = error.message || 'Не удалось подтвердить почту. Попробуйте позже.';
+      }
+    }
+
+    confirmEmail();
+  </script>
+</body>
+</html>
