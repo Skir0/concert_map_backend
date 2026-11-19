@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     telegram_group_service_token: SecretStr | None = None
     telegram_moderation_token: SecretStr | None = None
     telegram_admin_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
+    geocoding_url: str = "https://nominatim.openstreetmap.org/search"
+    geocoding_timeout_seconds: float = Field(default=8, gt=0)
+    geocoding_email: str = ""
 
     kudago_proxy_url: str | None = None
     cors_allowed_origins: list[str] = Field(

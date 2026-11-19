@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
@@ -18,6 +19,53 @@ from app.services.event_submission import (
     MAX_SUBMISSIONS_PER_DAY,
     XP_FOR_APPROVED_EVENT,
 )
+from app.schemas.event_submission import EventSubmissionCreate
+
+
+def test_event_submission_requires_complete_coordinates():
+    payload = {
+        "title": "Test show",
+        "starts_at": datetime.now(timezone.utc) + timedelta(days=2),
+        "venue_name": "Hall",
+        "latitude": 53.9,
+        "website_url": "https://example.com",
+    }
+
+    with pytest.raises(Exception):
+        EventSubmissionCreate.model_validate(payload)
+
+
+@pytest.mark.asyncio
+async def test_create_submission_geocodes_venue_when_coordinates_missing(
+    db_session: AsyncSession,
+    monkeypatch,
+):
+    user = User(id=1, name="User", email="user@example.com", password_hash="hash")
+    db_session.add(user)
+    await db_session.commit()
+
+    search = AsyncMock(return_value=[{
+        "name": "Arena",
+        "display_name": "Arena, Minsk",
+        "latitude": 53.902,
+        "longitude": 27.561,
+    }])
+    monkeypatch.setattr("app.services.event_submission.GeocodingService.search", search)
+
+    payload = {
+        "title": "Geocoded show",
+        "starts_at": datetime.now(timezone.utc) + timedelta(days=2),
+        "city": "Minsk",
+        "venue_name": "Arena",
+        "venue_address": "1 Pobediteley Avenue",
+        "website_url": "https://example.com/geocoded",
+    }
+
+    submission = await EventSubmissionService(db_session).create_submission(user.id, payload)
+
+    assert submission.latitude == 53.902
+    assert submission.longitude == 27.561
+    search.assert_awaited_once()
 
 
 @pytest.mark.asyncio

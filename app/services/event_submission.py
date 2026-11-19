@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 
+import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +13,7 @@ from app.models.event_submission import EventSubmission, SubmissionStatus
 from app.models.user import User
 from app.models.user_experience_log import UserExperienceLog
 from app.schemas.event_submission import EventSubmissionCreate
+from app.services.geocoding import GeocodingService
 
 logger = logging.getLogger(__name__)
 MAX_SUBMISSIONS_PER_DAY = 5
@@ -50,6 +52,11 @@ class EventSubmissionService:
                 detail="Такое событие уже существует в базе данных",
             )
 
+        latitude = validated.latitude
+        longitude = validated.longitude
+        if latitude is None and longitude is None:
+            latitude, longitude = await self._geocode_venue(validated)
+
         submission = EventSubmission(
             user_id=user_id,
             title=validated.title.strip(),
@@ -59,8 +66,8 @@ class EventSubmissionService:
             city=(validated.city or "").strip() or None,
             venue_name=validated.venue_name.strip(),
             venue_address=(validated.venue_address or "").strip() or None,
-            latitude=validated.latitude,
-            longitude=validated.longitude,
+            latitude=latitude,
+            longitude=longitude,
             website_url=(validated.website_url or "").strip() or None,
             image_url=(validated.image_url or "").strip() or None,
             organizer_name=(validated.organizer_name or "").strip() or None,
@@ -210,6 +217,22 @@ class EventSubmissionService:
             query = query.where(func.lower(Event.city) == city)
         result = await self.db.execute(query.limit(1))
         return result.scalar_one_or_none()
+
+    async def _geocode_venue(self, validated: EventSubmissionCreate) -> tuple[float | None, float | None]:
+        query_parts = [
+            validated.venue_name,
+            validated.venue_address,
+            validated.city,
+        ]
+        query = ", ".join(part.strip() for part in query_parts if part and part.strip())
+        try:
+            results = await GeocodingService().search(query, limit=1)
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.warning("Venue geocoding failed: %s", type(exc).__name__)
+            return None, None
+        if not results:
+            return None, None
+        return results[0]["latitude"], results[0]["longitude"]
 
     async def get_user_experience(self, user_id: int):
         user = await self.db.get(User, user_id)

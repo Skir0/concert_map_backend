@@ -62,6 +62,8 @@ class EventSubmissionCreate(BaseModel):
     def validate_ranges(self):
         if self.ends_at is not None and self.ends_at <= self.starts_at:
             raise ValueError("Дата окончания должна быть позже даты начала")
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Latitude and longitude must be provided together")
         if self.latitude is not None and not -90 <= self.latitude <= 90:
             raise ValueError("Latitude must be between -90 and 90")
         if self.longitude is not None and not -180 <= self.longitude <= 180:
