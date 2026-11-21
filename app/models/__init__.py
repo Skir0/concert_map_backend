@@ -7,6 +7,7 @@ from app.models.user_experience_log import UserExperienceLog
 from app.models.sync_run import SyncRun
 from app.models.news import News
 from app.models.rbac import AdminAuditLog, Permission, Role, event_admin_events
+from app.models.support import SupportChat, SupportChatStatus, SupportMessage
 
 __all__ = [
     "Event",
@@ -22,4 +23,7 @@ __all__ = [
     "Permission",
     "AdminAuditLog",
     "event_admin_events",
+    "SupportChat",
+    "SupportChatStatus",
+    "SupportMessage",
 ]

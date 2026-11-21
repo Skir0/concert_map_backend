@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support WebSocket test</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.45 system-ui, sans-serif; }
+    body { max-width: 900px; margin: 0 auto; padding: 24px; }
+    section { border: 1px solid #8885; border-radius: 10px; padding: 16px; margin: 12px 0; }
+    form, .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, button { padding: 9px 11px; font: inherit; }
+    input { flex: 1 1 180px; min-width: 0; }
+    button { cursor: pointer; }
+    #messages { min-height: 180px; max-height: 420px; overflow: auto; white-space: pre-wrap;
+      background: #0002; border-radius: 8px; padding: 12px; }
+    .muted { opacity: .7; }
+    .ok { color: #16833b; }
+    .error { color: #c33; }
+  </style>
+</head>
+<body>
+  <h1>Проверка технической поддержки</h1>
+  <p class="muted">Сначала войдите существующим пользователем. Для проверки ответа администратора откройте эту страницу во второй вкладке и войдите admin-пользователем.</p>
+
+  <section>
+    <h2>1. Авторизация</h2>
+    <form id="login-form">
+      <input id="email" type="email" placeholder="email" required>
+      <input id="password" type="password" placeholder="пароль" required>
+      <button>Войти</button>
+    </form>
+    <div id="auth-status" class="muted"></div>
+  </section>
+
+  <section>
+    <h2>2. Чат</h2>
+    <form id="chat-form">
+      <input id="subject" placeholder="Тема обращения" value="Проверка WebSocket">
+      <button type="submit">Получить / создать чат</button>
+    </form>
+    <div id="chat-status" class="muted">Чат не выбран</div>
+    <div class="row">
+      <button id="connect" disabled>Подключить WebSocket</button>
+      <button id="disconnect" disabled>Отключить</button>
+      <button id="history" disabled>Загрузить историю</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Сообщение</h2>
+    <form id="message-form">
+      <input id="message" placeholder="Текст сообщения" autocomplete="off" required>
+      <button id="send" type="submit" disabled>Отправить</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>События</h2>
+    <div id="messages"></div>
+  </section>
+
+  <script>
+    const state = { chatId: null, socket: null };
+    const $ = (id) => document.getElementById(id);
+
+    function log(value, className = '') {
+      const line = document.createElement('div');
+      line.className = className;
+      line.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+      $('messages').append(line);
+      $('messages').scrollTop = $('messages').scrollHeight;
+    }
+
+    function setChatStatus(text, className = 'muted') {
+      $('chat-status').textContent = text;
+      $('chat-status').className = className;
+    }
+
+    async function request(url, options = {}) {
+      const response = await fetch(url, { credentials: 'same-origin', ...options });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(`${response.status}: ${data.detail || 'Ошибка запроса'}`);
+      return data;
+    }
+
+    $('login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        const user = await request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('email').value, password: $('password').value }),
+        });
+        $('auth-status').textContent = `Выполнен вход: ${user.email || user.name}`;
+        $('auth-status').className = 'ok';
+        log({ event: 'login', user });
+      } catch (error) {
+        $('auth-status').textContent = error.message;
+        $('auth-status').className = 'error';
+      }
+    });
+
+    $('chat-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        const chat = await request('/api/support/chats', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subject: $('subject').value || null }),
+        });
+        state.chatId = chat.id;
+        setChatStatus(`Чат #${chat.id}, статус: ${chat.status}`, 'ok');
+        $('connect').disabled = false;
+        $('history').disabled = false;
+        log({ event: 'chat_loaded', chat });
+      } catch (error) {
+        setChatStatus(error.message, 'error');
+      }
+    });
+
+    $('connect').addEventListener('click', () => {
+      if (!state.chatId) return;
+      const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
+      state.socket = new WebSocket(`${protocol}://${location.host}/ws/support`);
+      state.socket.onopen = () => {
+        log('WebSocket подключен', 'ok');
+        state.socket.send(JSON.stringify({ event: 'join_chat', request_id: crypto.randomUUID(), data: { chat_id: state.chatId } }));
+        $('connect').disabled = true;
+        $('disconnect').disabled = false;
+        $('send').disabled = false;
+      };
+      state.socket.onmessage = (event) => {
+        const payload = JSON.parse(event.data);
+        log(payload, payload.event === 'message_error' ? 'error' : '');
+        if (payload.event === 'chat_updated') {
+          setChatStatus(`Чат #${state.chatId}, статус: ${payload.data.status}`);
+        }
+      };
+      state.socket.onerror = () => log('Ошибка WebSocket', 'error');
+      state.socket.onclose = () => {
+        log('WebSocket отключен', 'muted');
+        $('connect').disabled = false;
+        $('disconnect').disabled = true;
+        $('send').disabled = true;
+        state.socket = null;
+      };
+    });
+
+    $('disconnect').addEventListener('click', () => state.socket?.close());
+
+    $('history').addEventListener('click', async () => {
+      try {
+        const page = await request(`/api/support/chats/${state.chatId}/messages?limit=100`);
+        log({ event: 'history', messages: page.items });
+      } catch (error) {
+        log(error.message, 'error');
+      }
+    });
+
+    $('message-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!state.socket || state.socket.readyState !== WebSocket.OPEN) return;
+      state.socket.send(JSON.stringify({
+        event: 'send_message',
+        request_id: crypto.randomUUID(),
+        data: { chat_id: state.chatId, client_message_id: crypto.randomUUID(), body: $('message').value },
+      }));
+      $('message').value = '';
+    });
+  </script>
+</body>
+</html>

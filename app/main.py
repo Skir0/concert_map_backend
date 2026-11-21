@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.models import User
 from app.models.rbac import Role, user_roles
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.logging import TRACE, configure_logging
@@ -28,6 +28,9 @@ from app.api.events import router as events_router
 from app.api.event_admin import router as event_admin_router
 from app.api.telegram_moderation import router as telegram_moderation_router
 from app.api.geocoding import router as geocoding_router
+from app.api.support import router as support_router, admin_router as support_admin_router
+from app.api.support_ws import support_websocket
+from app.api.support_page import router as support_page_router
 
 
 @asynccontextmanager
@@ -171,6 +174,14 @@ app.include_router(events_router)
 app.include_router(event_admin_router)
 app.include_router(telegram_moderation_router)
 app.include_router(geocoding_router)
+app.include_router(support_router)
+app.include_router(support_admin_router)
+app.include_router(support_page_router)
+
+
+@app.websocket("/ws/support")
+async def support_ws(websocket: WebSocket):
+    await support_websocket(websocket)
 
 
 @app.get("/")

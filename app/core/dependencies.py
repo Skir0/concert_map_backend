@@ -21,10 +21,11 @@ async def get_current_user(
     token: str | None = Depends(cookie_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    unauthorized = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Authentication required",
-    )
+    return await get_user_from_token(token, db)
+
+
+async def get_user_from_token(token: str | None, db: AsyncSession) -> User:
+    unauthorized = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
     if not token:
         logger.debug("Authentication cookie missing")
         raise unauthorized
