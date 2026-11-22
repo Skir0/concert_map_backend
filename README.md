@@ -116,6 +116,15 @@ python -m pytest -q
 - [Схема БД](docs/uml/schema.svg) и [описание БД](docs/database.md)
 - [Развёртывание](docs/deployment.md)
 
+### Чат поддержки
+
+REST API чата доступен под `/api/support`, администраторские методы — под
+`/api/support/admin`. Для realtime-обмена используется WebSocket
+`/ws/support`; поддерживаются подключение к чату, отправка сообщений,
+уведомления о новых сообщениях и синхронизация после переподключения. Нужна
+авторизация через HttpOnly-cookie `users_access_token`. Подробности —
+[`docs/support.md`](docs/support.md).
+
 ### Новости и доступ
 
 Публичные новости события доступны через `GET /api/events/{event_id}/news`.

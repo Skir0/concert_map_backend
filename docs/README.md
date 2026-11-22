@@ -13,6 +13,7 @@
 | Архитектура | [`adr/ADR-0002-modular-monolith.md`](adr/ADR-0002-modular-monolith.md) | Монолит и границы доменных областей |
 | Архитектура | [`c4/README.md`](c4/README.md) | C4-диаграммы уровней 1–2 |
 | API | [`../api/openapi.yaml`](../api/openapi.yaml) | Контракт API (OpenAPI 3.1) |
+| API | [`support.md`](support.md) | REST и WebSocket API чата поддержки |
 | API | Swagger UI на `/docs` | Интерактивная документация запущенного сервера |
 | База данных | [`database.md`](database.md) | Подключение, миграции, таблицы и ограничения |
 | База данных | [`uml/schema.svg`](uml/schema.svg) | ER-диаграмма логической схемы |
@@ -37,6 +38,9 @@
 устанавливает `POST /api/auth/login`; срок действия задаётся
 `ACCESS_TOKEN_EXPIRE_MINUTES` (по умолчанию 60 минут). Ошибки приложения
 возвращаются как `{"detail": "..."}`; ошибки валидации — HTTP 422.
+
+Краткое описание REST и WebSocket API чата поддержки приведено в
+[`support.md`](support.md). WebSocket endpoint: `/ws/support`.
 
 ## Документы в хранилище
 
