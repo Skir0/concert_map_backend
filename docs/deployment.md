@@ -178,6 +178,29 @@ docker compose up --build -d
 docker compose exec -T postgres pg_dump -U postgres concerts > backup.sql
 ```
 
+## Запуск конкретного выпущенного релиза
+
+Релиз состоит из согласованных тегов backend и frontend. Для проверки версии
+сначала переключите оба репозитория на один и тот же тег, затем запускайте их
+по обычной инструкции выше:
+
+```bash
+# backend
+git fetch --tags origin
+git checkout v0.6.0
+cd deploy
+cp .env.example .env
+docker compose up --build
+
+# в отдельном каталоге frontend
+git fetch --tags origin
+git checkout v0.6.0
+# далее — команда запуска из README frontend
+```
+
+Для другого релиза замените `v0.6.0` на `v0.2.0`, `v0.4.0`, `v0.8.0` или
+`v1.0.0`. Не смешивайте тег backend одного релиза с тегом frontend другого.
+
 ## Замечания для рабочей среды
 
 - Замените все значения из `.env.example`, особенно `POSTGRES_PASSWORD` и

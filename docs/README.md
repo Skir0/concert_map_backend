@@ -8,6 +8,7 @@
 | Раздел | Документ | Что внутри |
 | ------ | -------- | ---------- |
 | Правила работы | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Ветки, коммиты, pull request, ревью, релизы |
+| План релизов | [`release-plan.md`](release-plan.md) | Состав, демонстрации и открытые продуктовые решения |
 | Требования | [`requirements/traceability.md`](requirements/traceability.md) | Связь возможностей с эндпоинтами, кодом и тестами |
 | Архитектура | [`adr/ADR-0001-technology-stack.md`](adr/ADR-0001-technology-stack.md) | Стек, версии, альтернативы |
 | Архитектура | [`adr/ADR-0002-modular-monolith.md`](adr/ADR-0002-modular-monolith.md) | Монолит и границы доменных областей |
