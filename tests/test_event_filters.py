@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 
 import httpx
@@ -165,6 +166,40 @@ async def test_event_posts_endpoint_returns_saved_social_posts(monkeypatch):
         }
     ]
     assert captured == {"event_id": 7, "limit": 10, "offset": 5}
+
+
+def test_social_posts_query_reads_shared_news_table():
+    class FakeMappings:
+        def all(self):
+            return []
+
+    class FakeResult:
+        def mappings(self):
+            return FakeMappings()
+
+    class FakeSession:
+        def __init__(self):
+            self.statement = None
+            self.parameters = None
+
+        async def execute(self, statement, parameters):
+            self.statement = str(statement)
+            self.parameters = parameters
+            return FakeResult()
+
+    session = FakeSession()
+    result = asyncio.run(
+        db_events_module.EventService(session).get_event_posts(
+            event_id=7,
+            limit=12,
+            offset=3,
+        )
+    )
+
+    assert result == []
+    assert "FROM news" in session.statement
+    assert "FROM social_posts" not in session.statement
+    assert session.parameters == {"event_id": 7, "limit": 12, "offset": 3}
 
 
 @pytest.mark.asyncio

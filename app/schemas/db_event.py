@@ -68,7 +68,7 @@ class SocialPostResponse(BaseModel):
     platform: str
     title: str
     url: str
-    published_at: datetime
+    published_at: datetime | None
 
 
 class CityCount(BaseModel):

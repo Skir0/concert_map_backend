@@ -42,3 +42,12 @@ class ApplicationResponse(BaseModel):
 class GroupMembershipResponse(BaseModel):
     group: GroupResponse
     application: ApplicationResponse
+
+
+class TelegramGroupInfoResponse(BaseModel):
+    group_id: int
+    event_id: int
+    title: str
+    username: str | None
+    invite_url: str | None
+    member_count: int

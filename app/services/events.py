@@ -219,12 +219,12 @@ class EventService:
     ) -> list[dict[str, object]]:
         query = text(
             """
-            SELECT p.id, s.platform, p.title, p.url,
-                COALESCE(p.published_at, p.posted_at) AS published_at
-            FROM social_posts p
-            JOIN artist_social_sources s ON s.id = p.source_id
-            WHERE s.event_id = :event_id
-            ORDER BY COALESCE(p.published_at, p.posted_at) DESC, p.id DESC
+            SELECT id, platform, title, url, published_at
+            FROM news
+            WHERE event_id = :event_id
+              AND platform IS NOT NULL
+              AND url IS NOT NULL
+            ORDER BY published_at DESC NULLS LAST, id DESC
             LIMIT :limit OFFSET :offset
             """
         )

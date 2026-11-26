@@ -2,7 +2,11 @@ import asyncio
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, Mock
 
+import httpx
+import pytest
 import app.services.telegram_groups as telegram_groups
+from app.api.groups import get_telegram_group_service
+from app.main import app
 from app.models.event import Event
 from app.schemas.group import CreateGroupRequest
 from app.services.groups import GroupService
@@ -105,3 +109,91 @@ def test_group_service_persists_telegram_id_and_invite_after_provisioning():
     assert result_application is application
     telegram_service.create_for_event.assert_awaited_once_with(event, 10)
     db.commit.assert_awaited_once()
+
+
+def test_group_service_requests_live_telegram_info(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {
+                "group_id": 11,
+                "event_id": 7,
+                "title": "Summer show",
+                "username": "concertmap_group_11",
+                "invite_url": "https://t.me/+invite-token",
+                "member_count": 24,
+            }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, traceback):
+            pass
+
+        async def get(self, url, *, headers):
+            captured.update(url=url, headers=headers)
+            return FakeResponse()
+
+    monkeypatch.setattr(
+        telegram_groups.httpx,
+        "AsyncClient",
+        lambda timeout: FakeClient(),
+    )
+    service = TelegramGroupService(
+        service_url="http://telegram-bot:8100",
+        service_token=SecretStr("shared-secret"),
+    )
+
+    result = asyncio.run(service.get_group_info(11))
+
+    assert result.member_count == 24
+    assert result.title == "Summer show"
+    assert captured == {
+        "url": "http://telegram-bot:8100/internal/groups/11",
+        "headers": {"X-Internal-Token": "shared-secret"},
+    }
+
+
+@pytest.mark.asyncio
+async def test_group_info_endpoint_returns_telegram_details(monkeypatch):
+    class FakeTelegramGroupService:
+        async def get_group_info(self, group_id):
+            assert group_id == 11
+            return {
+                "group_id": 11,
+                "event_id": 7,
+                "title": "Summer show",
+                "username": "concertmap_group_11",
+                "invite_url": "https://t.me/+invite-token",
+                "member_count": 24,
+            }
+
+    app.dependency_overrides[get_telegram_group_service] = (
+        lambda: FakeTelegramGroupService()
+    )
+    transport = httpx.ASGITransport(app=app)
+    try:
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://test",
+        ) as client:
+            response = await client.get("/api/db/groups/11/telegram-info")
+    finally:
+        app.dependency_overrides.pop(get_telegram_group_service, None)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "group_id": 11,
+        "event_id": 7,
+        "title": "Summer show",
+        "username": "concertmap_group_11",
+        "invite_url": "https://t.me/+invite-token",
+        "member_count": 24,
+    }

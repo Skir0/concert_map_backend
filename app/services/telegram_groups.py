@@ -5,12 +5,17 @@ from pydantic import AnyHttpUrl, BaseModel, SecretStr, ValidationError
 
 from app.core.config import settings
 from app.models.event import Event
+from app.schemas.group import TelegramGroupInfoResponse
 
 
 logger = logging.getLogger(__name__)
 
 
 class TelegramGroupServiceNotConfigured(Exception):
+    pass
+
+
+class TelegramGroupNotFound(Exception):
     pass
 
 
@@ -69,4 +74,39 @@ class TelegramGroupService:
                          event.id, type(error).__name__)
             raise TelegramGroupServiceError(
                 "Telegram group creation service failed"
+            ) from error
+
+    async def get_group_info(self, group_id: int) -> TelegramGroupInfoResponse:
+        if (
+            not self.service_url
+            or not self.service_token
+            or not self.service_token.get_secret_value()
+        ):
+            logger.warning("Telegram group service is not configured")
+            raise TelegramGroupServiceNotConfigured
+
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.get(
+                    f"{self.service_url.rstrip('/')}/internal/groups/{group_id}",
+                    headers={
+                        "X-Internal-Token": self.service_token.get_secret_value(),
+                    },
+                )
+                if response.status_code == 404:
+                    raise TelegramGroupNotFound
+                response.raise_for_status()
+                info = TelegramGroupInfoResponse.model_validate(response.json())
+                logger.info("Loaded Telegram info for group %s", group_id)
+                return info
+        except TelegramGroupNotFound:
+            raise
+        except (httpx.HTTPError, ValueError, ValidationError) as error:
+            logger.error(
+                "Telegram group info request failed for group %s (%s)",
+                group_id,
+                type(error).__name__,
+            )
+            raise TelegramGroupServiceError(
+                "Telegram group information service failed"
             ) from error

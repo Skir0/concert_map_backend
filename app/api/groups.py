@@ -9,11 +9,13 @@ from app.schemas.group import (
     DatabaseId,
     GroupResponse,
     GroupMembershipResponse,
+    TelegramGroupInfoResponse,
 )
 from app.services.groups import EventNotFound, GroupNotFound, GroupService, MembershipConflict
 from app.services.telegram_groups import (
     TelegramGroupService,
     TelegramGroupServiceError,
+    TelegramGroupNotFound,
     TelegramGroupServiceNotConfigured,
 )
 
@@ -56,6 +58,29 @@ async def list_groups(
     db: AsyncSession = Depends(get_db),
 ):
     return await GroupService(db, TelegramGroupService()).list_groups(event_id)
+
+
+@router.get(
+    "/{group_id}/telegram-info",
+    response_model=TelegramGroupInfoResponse,
+)
+async def get_telegram_group_info(
+    group_id: DatabaseId,
+    telegram_group_service: TelegramGroupService = Depends(
+        get_telegram_group_service
+    ),
+):
+    try:
+        return await telegram_group_service.get_group_info(group_id)
+    except TelegramGroupNotFound as exc:
+        raise HTTPException(status_code=404, detail="Group not found") from exc
+    except TelegramGroupServiceNotConfigured as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Telegram group service is not configured",
+        ) from exc
+    except TelegramGroupServiceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @router.post("/{group_id}/applications", response_model=GroupMembershipResponse, status_code=status.HTTP_201_CREATED)

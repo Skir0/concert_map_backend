@@ -611,6 +611,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/db/groups/{group_id}/telegram-info:
+    get:
+      tags:
+      - DB Groups
+      summary: Get Telegram Group Info
+      description: Получает актуальную информацию и число участников группы через Telegram-бота.
+      operationId: get_telegram_group_info_api_db_groups__group_id__telegram_info_get
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          maximum: 2147483647
+          exclusiveMinimum: 0
+          title: Group Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramGroupInfoResponse'
+        '404':
+          description: Group not found
+        '502':
+          description: Telegram group information service failed
+        '503':
+          description: Telegram group service is not configured
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/users:
     get:
       tags:
@@ -2557,6 +2592,39 @@ components:
       - group
       - application
       title: GroupMembershipResponse
+    TelegramGroupInfoResponse:
+      properties:
+        group_id:
+          type: integer
+          title: Group Id
+        event_id:
+          type: integer
+          title: Event Id
+        title:
+          type: string
+          title: Title
+        username:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Username
+        invite_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Invite Url
+        member_count:
+          type: integer
+          title: Member Count
+      type: object
+      required:
+      - group_id
+      - event_id
+      - title
+      - username
+      - invite_url
+      - member_count
+      title: TelegramGroupInfoResponse
     GroupResponse:
       properties:
         id:
@@ -2706,8 +2774,10 @@ components:
           type: string
           title: Url
         published_at:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Published At
       type: object
       required:
@@ -2715,7 +2785,6 @@ components:
       - platform
       - title
       - url
-      - published_at
       title: SocialPostResponse
     UserAgeUpdate:
       properties:
