@@ -38,6 +38,8 @@ docker compose up --build
   исполнителю и месту, список городов со счётчиком, ближайшие события.
 - Прокси к API Timepad и синхронизация событий в БД с журналом запусков
   (`sync_runs`), защитой от параллельных запусков и повторными попытками.
+  Контракт интеграции и правила отказоустойчивости описаны в
+  [ADR-0003](docs/adr/ADR-0003-timepad-api-integration.md).
 - Регистрация с подтверждением email, вход по HttpOnly-cookie, профиль,
   смена email и пароля.
 - Группы совместного посещения: создание, вступление, список; при создании
@@ -117,6 +119,8 @@ python -m pytest -q
 - [Правила работы с репозиторием](CONTRIBUTING.md): ветки, коммиты, pull request, ревью
 - [Контракт API](api/openapi.yaml) и Swagger UI на `/docs`
 - [Архитектура C4](docs/c4/README.md), [ADR-0002](docs/adr/ADR-0002-modular-monolith.md)
+- [Интеграция Timepad](docs/adr/ADR-0003-timepad-api-integration.md) и
+  [операционный переход](docs/timepad-transition.md)
 - [Схема БД](docs/uml/schema.svg) и [описание БД](docs/database.md)
 - [Развёртывание](docs/deployment.md)
 

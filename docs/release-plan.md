@@ -165,3 +165,4 @@ frontend; выполнены DoD, ручная проверка по этому 
 | --- | --- | --- | --- |
 | 25.11.2026 | Восстановлены составы 0.2 и 0.4 по истории `main`; выделен состав 0.6 по состоянию на дату заморозки | Team lead Кирилл (`Skir0`) | Git history и [`requirements/traceability.md`](requirements/traceability.md) |
 | 25.11.2026 | Geocoding и чат поддержки отнесены в 0.8, так как их коммиты появились после заморозки 0.6 | Team lead Кирилл (`Skir0`) | Коммиты `a155a85` и `b0d2dbc` |
+| 27.11.2026 | Замена KudaGo на Timepad оформлена отдельным архитектурным решением; переходные действия и внешний контракт вынесены в ADR-0003 и `timepad-transition.md` | Team lead Кирилл (`Skir0`) | Коммит `3670cb4`, [ADR-0003](adr/ADR-0003-timepad-api-integration.md) |
