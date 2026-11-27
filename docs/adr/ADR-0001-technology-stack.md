@@ -4,7 +4,7 @@
 | -------- | -------- |
 | Статус | Принято |
 | Дата | 08.09.2026 |
-| Связанные документы | [ADR-0002](ADR-0002-modular-monolith.md), [`api/openapi.yaml`](../../api/openapi.yaml), [`requirements.txt`](../../requirements.txt), [`Dockerfile`](../../Dockerfile) |
+| Связанные документы | [ADR-0002](ADR-0002-modular-monolith.md), [ADR-0003](ADR-0003-timepad-api-integration.md), [`api/openapi.yaml`](../../api/openapi.yaml), [`requirements.txt`](../../requirements.txt), [`Dockerfile`](../../Dockerfile) |
 
 ## Контекст
 

@@ -17,7 +17,8 @@
 - Docker Engine 24+ с Docker Compose v2;
 - свободный порт `8000` (backend) и `5432` (PostgreSQL) или другие значения
   `BACKEND_PORT`/`POSTGRES_PORT`;
-- доступ к Timepad API и токен в `TIMEPAD_TOKEN`.
+- доступ к Timepad API и токен в `TIMEPAD_TOKEN`; базовый URL интеграции —
+  `https://api.timepad.ru/v1`.
 
 ## Быстрый старт
 
@@ -103,8 +104,8 @@ curl -X POST http://localhost:8000/api/event-admin/events/1/news \
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | для писем | Учётная запись SMTP (Gmail, SSL `smtp.gmail.com:465`) |
 | `ADMIN_EMAIL` | нет | Email существующего пользователя, которому при старте выдаётся роль `admin` |
 | `TELEGRAM_GROUP_SERVICE_URL`, `TELEGRAM_GROUP_SERVICE_TOKEN` | для групп | Сервис создания Telegram-групп; без него создание группы возвращает `503` |
-| `TIMEPAD_TOKEN` | рекомендуется | Bearer-токен API Timepad |
-| `TIMEPAD_REQUEST_INTERVAL_SECONDS` | нет | Пауза между страницами, по умолчанию 1.1 с |
+| `TIMEPAD_TOKEN` | рекомендуется | Bearer-токен API Timepad; хранить только в окружении |
+| `TIMEPAD_REQUEST_INTERVAL_SECONDS` | нет | Пауза между страницами, по умолчанию 1.1 с; нужна для соблюдения лимитов API |
 | `LOG_LEVEL` | нет | Уровень логирования, по умолчанию `INFO` |
 | `CORS_ALLOWED_ORIGINS` | нет | Разрешённые origin клиента: JSON-массив или список через запятую |
 
@@ -148,6 +149,7 @@ python -m pytest -q
 | `401` после входа | Cookie не отправляется | Для HTTP установите `AUTH_COOKIE_SECURE=false`; проверьте домен и `BASE_URL` |
 | CORS-ошибка в браузере | Origin клиента не разрешён | Добавьте адрес в `CORS_ALLOWED_ORIGINS` и перезапустите backend |
 | `401` / `403` от Timepad | Токен или ограничения доступа | Проверьте `TIMEPAD_TOKEN` и доступность API |
+| `429` от Timepad | Превышен лимит запросов | Дождитесь повторной попытки, проверьте паузу `TIMEPAD_REQUEST_INTERVAL_SECONDS` |
 | Письмо не приходит | Неверные `MAIL_*` | Проверьте логи backend и пароль приложения Gmail |
 | Группа не создаётся | Недоступен сервис Telegram | Проверьте `TELEGRAM_GROUP_SERVICE_URL` и токен |
 
