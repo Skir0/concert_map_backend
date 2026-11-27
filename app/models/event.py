@@ -22,7 +22,7 @@ class Event(Base):
         primary_key=True
     )
 
-    kudago_id: Mapped[int] = mapped_column(
+    timepad_id: Mapped[int] = mapped_column(
         unique=True,
         nullable=False
     )

@@ -106,8 +106,8 @@ Accept: application/json
 GET {{baseUrl}}/health
 Accept: application/json
 
-### KudaGo events: get by KudaGo event id
-GET {{baseUrl}}/api/kudago/events/{{eventId}}
+### Timepad events: get by Timepad event id
+GET {{baseUrl}}/api/timepad/events/{{eventId}}
 Accept: application/json
 
 ### Frontend events: ALL valid events in one request (human-readable dates)
@@ -183,13 +183,13 @@ Accept: application/json
 
 
 ### Sync: DETERMINISTIC - imports ALL events, returns final result when finished
-POST {{baseUrl}}/api/sync/kudago
+POST {{baseUrl}}/api/sync/timepad
 Accept: application/json
 
 ### Sync: DETERMINISTIC - imports events for one city, returns final result when finished
-POST {{baseUrl}}/api/sync/kudago/msk
+POST {{baseUrl}}/api/sync/timepad/msk
 Accept: application/json
 
 ### Sync status by id (run history)
-GET {{baseUrl}}/api/sync/kudago/{{syncId}}
+GET {{baseUrl}}/api/sync/timepad/{{syncId}}
 Accept: application/json

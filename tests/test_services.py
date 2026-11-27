@@ -7,7 +7,7 @@ from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Application, Event, Group
-from app.schemas.kudago_event import parse_kudago_event
+from app.schemas.timepad_event import parse_timepad_event
 from app.schemas.group import CreateGroupRequest
 from app.services import telegram_groups
 from app.services.event_sync import EventSyncService
@@ -100,14 +100,14 @@ async def test_event_sync(case):
     service = EventSyncService(db)
     start = datetime(2026, 1, 1, tzinfo=timezone.utc)
     end = datetime(2026, 4, 1, tzinfo=timezone.utc)
-    payload = {"id": 10, "title": "Concert", "dates": [{"start": start.isoformat()}]}
+    payload = {"id": 10, "name": "Concert", "starts_at": start.isoformat()}
     events = [] if case == "empty" else [{}] if case == "invalid" else [payload]
     if case == "outside":
-        payload["dates"] = [{"start": "2025-01-01T00:00:00Z"}]
+        payload["starts_at"] = "2025-01-01T00:00:00Z"
     if case == "duplicate":
         events.append(dict(payload))
-    existing = Event(kudago_id=10, title="Old" if case == "updated" else "Concert",
-                     starts_at=start, city="msk")
+    existing = Event(timepad_id=10, title="Old" if case == "updated" else "Concert",
+                     starts_at=start, city="Москва")
     result = Mock()
     result.scalars.return_value.all.return_value = [existing] if case in {"updated", "unchanged"} else []
     db.execute.return_value = result
@@ -127,20 +127,20 @@ async def test_event_sync(case):
 @pytest.mark.parametrize(
     ("title", "participants", "expected"),
     [
-        ("Tour dates", [{"agent": {"title": "Artist A"}}], "Artist A"),
+        ("Tour dates", [{"agent": {"title": "Artist A"}}], None),
         ("Концерт группы «Мумий Тролль»", [], "Мумий Тролль"),
         ("Би-2 — концертная программа", [], "Би-2"),
         ("Вечер живой музыки", [], None),
     ],
 )
-async def test_artist_name_uses_participants_then_clear_title_patterns(
+async def test_artist_name_uses_only_clear_title_patterns(
     title, participants, expected
 ):
-    payload = parse_kudago_event(
+    payload = parse_timepad_event(
         {
             "id": 10,
-            "title": title,
-            "dates": [{"start": "2026-03-01T19:00:00Z"}],
+            "name": title,
+            "starts_at": "2026-03-01T19:00:00Z",
             "participants": participants,
         }
     )

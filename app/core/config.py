@@ -25,7 +25,8 @@ class Settings(BaseSettings):
     geocoding_timeout_seconds: float = Field(default=8, gt=0)
     geocoding_email: str = ""
 
-    kudago_proxy_url: str | None = None
+    timepad_token: SecretStr | None = None
+    timepad_request_interval_seconds: float = Field(default=1.1, ge=0)
     cors_allowed_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:3000",

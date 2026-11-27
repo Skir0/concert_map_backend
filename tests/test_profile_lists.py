@@ -82,7 +82,7 @@ async def test_profile_lists_use_only_current_users_applications(registered_data
     assert [item["id"] for item in response.json()] == [1]
     assert response.json() == [{
         "id": 1,
-        "kudago_id": 101,
+        "timepad_id": 101,
         "artist_name": None,
         "title": "Concert 1",
         "starts_at": "2020-01-01T00:00:00Z",
@@ -111,7 +111,7 @@ async def test_profile_lists_order_and_pagination(registered_database_client):
     async with sessions.begin() as session:
         (await session.get(Event, 1)).starts_at = datetime(2030, 1, 1, tzinfo=timezone.utc)
         (await session.get(Event, 2)).starts_at = datetime(2020, 1, 1, tzinfo=timezone.utc)
-        session.add(Event(id=3, kudago_id=103, title="Same time", starts_at=datetime(2020, 1, 1, tzinfo=timezone.utc)))
+        session.add(Event(id=3, timepad_id=103, title="Same time", starts_at=datetime(2020, 1, 1, tzinfo=timezone.utc)))
         await session.flush()
         for event_id in (1, 2, 3):
             session.add(Group(id=event_id, event_id=event_id, current_people_count=1))

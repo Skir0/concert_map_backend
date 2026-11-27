@@ -43,7 +43,7 @@ async def test_events_detail_endpoint_returns_readable_event(monkeypatch):
     async def fake_get_event(self, event_id):
         return Event(
             id=7,
-            kudago_id=100,
+            timepad_id=100,
             title="Concert",
             artist_name="Artist",
             starts_at=datetime(2026, 10, 8, 19, 0, tzinfo=timezone.utc),
@@ -80,7 +80,7 @@ async def test_events_detail_endpoint_returns_404_for_invalid_event(
     async def fake_get_event(self, event_id):
         return Event(
             id=9,
-            kudago_id=101,
+            timepad_id=101,
             title="   ",
             starts_at=None,
         )

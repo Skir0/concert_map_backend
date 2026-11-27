@@ -26,7 +26,7 @@ async def test_sync_finishes_with_status_and_rolls_back_errors(session, monkeypa
     process = AsyncMock(side_effect=error)
     monkeypatch.setattr(sync_worker, "_process_sync", process)
 
-    await sync_worker.run_kudago_sync(1, "msk", 10)
+    await sync_worker.run_timepad_sync(1, "msk", 10)
 
     assert run.status == ("failed" if error else "succeeded")
     assert run.started_at <= run.finished_at
@@ -38,7 +38,7 @@ async def test_sync_finishes_with_status_and_rolls_back_errors(session, monkeypa
 
 async def test_missing_sync_does_not_commit(session):
     session.get.return_value = None
-    await sync_worker.run_kudago_sync(999, None, 10)
+    await sync_worker.run_timepad_sync(999, None, 10)
     session.commit.assert_not_awaited()
 
 

@@ -2,7 +2,6 @@ import logging
 import re
 from datetime import datetime
 from typing import Any
-from urllib.parse import urlparse
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -10,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
 from app.core.logging import TRACE
-from app.schemas.kudago_event import (
-    KudaGoEventPayload,
-    parse_kudago_event,
+from app.schemas.timepad_event import (
+    TimepadEventPayload,
+    parse_timepad_event,
+    normalize_city,
 )
 
 logger = logging.getLogger(__name__)
@@ -72,15 +72,15 @@ class EventSyncService:
         events: list[dict[str, Any]],
         starts_from: datetime,
         starts_to: datetime,
-    ) -> tuple[list[KudaGoEventPayload], int]:
+    ) -> tuple[list[TimepadEventPayload], int]:
         """Оставляет уникальные и подходящие по дате события."""
-        parsed_by_id: dict[int, KudaGoEventPayload] = {}
+        parsed_by_id: dict[int, TimepadEventPayload] = {}
         skipped_count = 0
         for raw_event in events:
             try:
-                event = parse_kudago_event(raw_event)
+                event = parse_timepad_event(raw_event)
             except (ValidationError, ValueError):
-                logger.warning("Skipping invalid KudaGo event")
+                logger.warning("Skipping invalid Timepad event")
                 skipped_count += 1
                 continue
             if starts_from <= event.get_start_datetime() <= starts_to:
@@ -92,7 +92,7 @@ class EventSyncService:
 
     async def _load_existing(
         self,
-        events: list[KudaGoEventPayload],
+        events: list[TimepadEventPayload],
     ) -> dict[int, Event]:
         """Загружает существующие записи одним SQL-запросом."""
         if not events:
@@ -100,17 +100,17 @@ class EventSyncService:
         logger.debug("Loading %s existing event candidates", len(events))
         result = await self.session.execute(
             select(Event).where(
-                Event.kudago_id.in_([event.id for event in events])
+                Event.timepad_id.in_([event.id for event in events])
             )
         )
         return {
-            event.kudago_id: event
+            event.timepad_id: event
             for event in result.scalars().all()
         }
 
     def _apply_events(
         self,
-        events: list[KudaGoEventPayload],
+        events: list[TimepadEventPayload],
         existing_events: dict[int, Event],
         city: str | None,
     ) -> dict[str, int]:
@@ -131,14 +131,14 @@ class EventSyncService:
     def _apply_event(
         self,
         event: Event | None,
-        event_data: KudaGoEventPayload,
+        event_data: TimepadEventPayload,
         city: str | None = None,
     ) -> Event:
         """Переносит нормализованные данные payload в ORM-модель."""
         if event is None:
-            event = Event(kudago_id=event_data.id)
+            event = Event(timepad_id=event_data.id)
             self.session.add(event)
-        event.title = event_data.title
+        event.title = event_data.name
         event.artist_name = self._get_artist_name(event_data)
 
         event.starts_at = (
@@ -152,57 +152,46 @@ class EventSyncService:
         ) = self._get_place_values(event_data)
 
         event.event_url = (
-            event_data.site_url
+            event_data.url
         )
-        event.city = city or self._get_event_city(event_data)
+        event.city = self._get_event_city(event_data) or normalize_city(city)
 
         return event
 
     def _has_changes(
         self,
         event: Event,
-        event_data: KudaGoEventPayload,
+        event_data: TimepadEventPayload,
         city: str | None,
     ) -> bool:
         """Проверяет, отличается ли payload от записи в БД."""
         place_name, latitude, longitude = self._get_place_values(event_data)
         return any(
             (
-                event.title != event_data.title,
+                event.title != event_data.name,
                 event.artist_name != self._get_artist_name(event_data),
                 event.starts_at != event_data.get_start_datetime(),
                 event.place_name != place_name,
                 event.latitude != latitude,
                 event.longitude != longitude,
-                event.event_url != event_data.site_url,
-                event.city != city and city is not None,
-                city is None
-                and event.city != self._get_event_city(event_data),
+                event.event_url != event_data.url,
+                event.city != (self._get_event_city(event_data) or normalize_city(city)),
             )
         )
 
     @staticmethod
     def _get_place_values(
-        event_data: KudaGoEventPayload,
+        event_data: TimepadEventPayload,
     ) -> tuple[str | None, float | None, float | None]:
-        if event_data.place is None:
+        location = event_data.location
+        if location is None:
             return None, None, None
-        return (
-            event_data.place.title.strip() or None,
-            event_data.place.coords.lat if event_data.place.coords else None,
-            event_data.place.coords.lon if event_data.place.coords else None,
-        )
+        lat, lon = location.coordinates or (None, None)
+        return (location.address or "").strip() or None, lat, lon
 
     @staticmethod
-    def _get_artist_name(
-        event_data: KudaGoEventPayload,
-    ) -> str | None:
-        for participant in event_data.participants:
-            artist_name = participant.agent.title.strip()
-            if artist_name:
-                return artist_name
-
-        title = event_data.title.strip()
+    def _get_artist_name(event_data: TimepadEventPayload) -> str | None:
+        title = event_data.name.strip()
         match = _ARTIST_PREFIX.fullmatch(title) or _ARTIST_SUFFIX.fullmatch(title)
         if not match:
             return None
@@ -211,36 +200,6 @@ class EventSyncService:
 
     @staticmethod
     def _get_event_city(
-        event_data: KudaGoEventPayload,
+        event_data: TimepadEventPayload,
     ) -> str | None:
-        """Извлекает город из payload или из URL события."""
-        location = getattr(event_data, "location", None)
-        if isinstance(location, str):
-            stripped = location.strip()
-            if stripped:
-                return stripped
-        if isinstance(location, dict):
-            for key in ("name", "slug", "title"):
-                value = location.get(key)
-                if isinstance(value, str) and value.strip():
-                    return value.strip()
-        return EventSyncService._get_city_from_event_url(
-            event_data.site_url,
-        )
-
-    @staticmethod
-    def _get_city_from_event_url(
-        url: str | None,
-    ) -> str | None:
-        """Извлекает slug города из URL вида kudago.com/<city>/event/..."""
-        if not url:
-            return None
-        normalized = url if "://" in url else f"//{url}"
-        segments = [
-            segment
-            for segment in urlparse(normalized).path.split("/")
-            if segment
-        ]
-        if len(segments) >= 2 and segments[1] == "event":
-            return segments[0]
-        return None
+        return normalize_city(event_data.location.city) if event_data.location else None

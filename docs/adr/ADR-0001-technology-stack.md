@@ -11,7 +11,7 @@
 ConcertMap — учебный проект команды из четырёх человек, который развивается
 восемь спринтов. Сервер должен:
 
-- отдавать события из локальной базы и проксировать события KudaGo;
+- отдавать события из локальной базы и проксировать события Timepad;
 - хранить пользователей, группы, заявки и заявки на модерацию событий;
 - поддерживать cookie-аутентификацию и ролевой доступ;
 - запускаться одной командой через Docker Compose на машине разработчика.
@@ -57,7 +57,7 @@ FastAPI автоматически формирует OpenAPI-контракт, 
 | Миграции | Alembic | `requirements.txt`, `migrations/` |
 | Схемы и конфиг | Pydantic, pydantic-settings, python-dotenv | `requirements.txt`, `app/core/config.py`, `app/db/database.py` |
 | Аутентификация и безопасность | Cookie-auth + JWT (`PyJWT`), `itsdangerous`, `pwdlib[argon2]` | `requirements.txt`, `app/services/auth.py`, `app/services/account_changes.py` |
-| Интеграции | `httpx` (KudaGo/внешние HTTP), `fastapi-mail` (SMTP) | `requirements.txt`, `app/services/kudago.py`, `app/services/email_verification.py` |
+| Интеграции | `httpx` (Timepad/внешние HTTP), `fastapi-mail` (SMTP) | `requirements.txt`, `app/services/timepad.py`, `app/services/email_verification.py` |
 | Тесты | `pytest`, `pytest-asyncio`, `aiosqlite` | `requirements.txt`, `tests/` |
 
 `requirements.txt` в проекте не фиксирует версии пакетов, поэтому для
@@ -70,7 +70,7 @@ FastAPI автоматически формирует OpenAPI-контракт, 
 **Положительные:**
 
 - OpenAPI-схема генерируется из кода и совпадает с реализацией.
-- Асинхронный стек не блокирует сервер на время запросов к KudaGo.
+- Асинхронный стек не блокирует сервер на время запросов к Timepad.
 - Клиентская часть может разрабатываться по контракту до готовности сервера.
 - PostgreSQL даёт транзакции и частичные уникальные индексы для синхронизации.
 

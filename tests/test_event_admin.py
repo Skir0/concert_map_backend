@@ -20,8 +20,8 @@ async def test_event_admin_manages_only_assigned_events(database_client):
             session.add(user_role)
             await session.flush()
 
-        event_1 = Event(id=201, kudago_id=201, title="Alpha", starts_at=datetime(2026, 11, 10, tzinfo=timezone.utc))
-        event_2 = Event(id=202, kudago_id=202, title="Beta", starts_at=datetime(2026, 11, 12, tzinfo=timezone.utc))
+        event_1 = Event(id=201, timepad_id=201, title="Alpha", starts_at=datetime(2026, 11, 10, tzinfo=timezone.utc))
+        event_2 = Event(id=202, timepad_id=202, title="Beta", starts_at=datetime(2026, 11, 12, tzinfo=timezone.utc))
         session.add_all([event_1, event_2])
         await session.flush()
 
@@ -79,7 +79,7 @@ async def test_event_admin_is_not_global_admin(database_client):
             session.add(user_role)
             await session.flush()
 
-        event = Event(id=203, kudago_id=203, title="Gamma", starts_at=datetime(2026, 11, 15, tzinfo=timezone.utc))
+        event = Event(id=203, timepad_id=203, title="Gamma", starts_at=datetime(2026, 11, 15, tzinfo=timezone.utc))
         user = User(
             name="Scoped Admin",
             email="scoped-admin@example.com",

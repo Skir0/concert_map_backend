@@ -13,7 +13,7 @@ async def test_news_supports_optional_author_and_url(database_client):
     async with sessions.begin() as session:
         event = Event(
             id=901,
-            kudago_id=1901,
+            timepad_id=1901,
             title="News Event",
             starts_at=datetime(2027, 1, 1, tzinfo=timezone.utc),
         )
@@ -44,7 +44,7 @@ async def test_news_is_deleted_with_event_and_author_is_set_null(database_client
     async with sessions.begin() as session:
         event = Event(
             id=902,
-            kudago_id=1902,
+            timepad_id=1902,
             title="Cascade Event",
             starts_at=datetime(2027, 1, 2, tzinfo=timezone.utc),
         )

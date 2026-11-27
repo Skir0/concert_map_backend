@@ -17,7 +17,7 @@ configure_logging()
 logger = logging.getLogger(__name__)
 
 from app.api.db_events import router as db_events_router
-from app.api.kudago_events import router as kudago_events_router
+from app.api.timepad_events import router as timepad_events_router
 from app.api.sync import router as sync_router
 from app.api.auth import router as auth_router
 from app.api.account_changes import router as account_changes_router
@@ -35,6 +35,7 @@ from app.api.support_page import router as support_page_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await bootstrap_admin_role()
     logger.info("Application started")
     yield
     logger.info("Application stopped")
@@ -44,7 +45,7 @@ app = FastAPI(
     title="ConcertMap API",
     description=(
         "REST API сервиса ConcertMap: события, группы, заявки, пользователи, "
-        "модерация и синхронизация с KudaGo. Аутентификация — HttpOnly-cookie "
+        "модерация и синхронизация с Timepad. Аутентификация — HttpOnly-cookie "
         "`users_access_token` (JWT, HS256), которую устанавливает "
         "`POST /api/auth/login`. Ошибки — `{\"detail\": \"...\"}` (FastAPI), "
         "HTTP 422 — ошибки валидации. Спецификация сгенерирована из приложения "
@@ -69,8 +70,8 @@ app = FastAPI(
             "description": "События, сохранённые в локальной базе данных.",
         },
         {
-            "name": "KudaGo Events",
-            "description": "Прокси-доступ к событиям внешнего API KudaGo.",
+            "name": "Timepad Events",
+            "description": "Прокси-доступ к событиям внешнего API Timepad.",
         },
         {
             "name": "DB Groups",
@@ -86,7 +87,7 @@ app = FastAPI(
         },
         {
             "name": "Sync",
-            "description": "Синхронизация событий из KudaGo.",
+            "description": "Синхронизация событий из Timepad.",
         },
         {
             "name": "system",
@@ -129,7 +130,6 @@ async def log_requests(request: Request, call_next):
     return response
 
 
-@app.on_event("startup")
 async def bootstrap_admin_role() -> None:
     """Promote an already registered account configured by ADMIN_EMAIL."""
     email = (settings.admin_email or "").strip().lower()
@@ -162,7 +162,7 @@ async def bootstrap_admin_role() -> None:
             logging.getLogger("app.auth").info("Configured administrator role for user id=%s", user.id)
 
 
-app.include_router(kudago_events_router)
+app.include_router(timepad_events_router)
 app.include_router(db_events_router)
 app.include_router(sync_router)
 app.include_router(auth_router)

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.database import async_session
 from app.models.sync_run import SyncRun
 from app.services.event_sync import EventSyncService
-from app.services.kudago import KudaGoService
+from app.services.timepad import TimepadService
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ async def recover_stale_sync_runs() -> int:
         return len(stale_runs)
 
 
-async def run_kudago_sync(
+async def run_timepad_sync(
     sync_id: int,
     city: str | None,
     page_size: int,
@@ -72,7 +72,7 @@ async def run_kudago_sync(
             run.status = "failed"
             run.error = _format_error(exc)
             logger.warning(
-                "KudaGo sync %s failed: %s",
+                "Timepad sync %s failed: %s",
                 sync_id,
                 run.error,
             )
@@ -80,7 +80,7 @@ async def run_kudago_sync(
             await session.rollback()
             run.status = "failed"
             run.error = "Unexpected sync failure; see application logs"
-            logger.exception("KudaGo sync %s failed unexpectedly", sync_id)
+            logger.exception("Timepad sync %s failed unexpectedly", sync_id)
         finally:
             run.finished_at = datetime.now(timezone.utc)
             await session.commit()
@@ -103,19 +103,21 @@ async def _process_sync(
     page_size: int,
 ) -> None:
     """Загружает события и сохраняет результат синхронизации."""
-    start, end = KudaGoService.sync_window(run.started_at)
+    start, end = TimepadService.sync_window(run.started_at)
     logger.info(
-        "KudaGo sync %s started: scope=%s page_size=%s from=%s to=%s",
+        "Timepad sync %s started: scope=%s page_size=%s from=%s to=%s",
         run.id,
         city or "all",
         page_size,
         start.isoformat(),
         end.isoformat(),
     )
-    events = await KudaGoService().get_all_events(
+    events = await TimepadService().get_all_events(
         city=city,
         page_size=page_size,
         sync_id=run.id,
+        start=start,
+        end=end,
     )
     result = await EventSyncService(session).sync_events(
         events,
@@ -129,7 +131,7 @@ async def _process_sync(
     run.current_page = 0
     await session.commit()
     logger.info(
-        "KudaGo sync %s completed import: received=%s inserted=%s "
+        "Timepad sync %s completed import: received=%s inserted=%s "
         "updated=%s unchanged=%s skipped=%s",
         run.id,
         run.received,
@@ -143,7 +145,7 @@ async def _process_sync(
 def _log_success(run: SyncRun) -> None:
     """Логирует итог успешной синхронизации."""
     logger.info(
-        "KudaGo sync %s succeeded: received=%s inserted=%s updated=%s "
+        "Timepad sync %s succeeded: received=%s inserted=%s updated=%s "
         "unchanged=%s skipped=%s",
         run.id,
         run.received,
@@ -167,8 +169,8 @@ def _format_error(exc: Exception) -> str:
 
     if isinstance(exc, httpx.TimeoutException):
         return (
-            f"{type(exc).__name__}: KudaGo did not respond within "
-            f"{15} seconds"
+            f"{type(exc).__name__}: Timepad did not respond within "
+            f"{30} seconds"
         )
 
     detail = str(exc).strip()
