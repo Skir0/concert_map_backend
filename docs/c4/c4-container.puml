@@ -13,7 +13,7 @@ System_Boundary(concertmap, "ConcertMap") {
 }
 
 System_Ext(client, "Клиентское приложение", "Отдельный репозиторий; работает по контракту OpenAPI")
-System_Ext(kudago, "KudaGo API", "Внешний каталог событий")
+System_Ext(timepad, "Timepad API", "Внешний каталог событий")
 System_Ext(tg_service, "Сервис Telegram-бота", "Создаёт Telegram-группы по запросу backend")
 System_Ext(mail, "SMTP-сервер", "Письма подтверждения и смены данных")
 
@@ -23,7 +23,7 @@ Rel(admin, client, "Открывает приложение", "HTTPS")
 Rel(event_admin, client, "Открывает приложение", "HTTPS")
 Rel(client, api, "Вызывает API", "JSON/HTTPS")
 Rel(api, db, "Читает и пишет", "SQL/asyncpg")
-Rel(api, kudago, "Импортирует события, проксирует запросы", "HTTPS/JSON")
+Rel(api, timepad, "Импортирует события, проксирует запросы", "HTTPS/JSON")
 Rel(api, tg_service, "Создаёт Telegram-группы", "HTTP/JSON")
 Rel(api, mail, "Отправляет письма", "SMTP")
 

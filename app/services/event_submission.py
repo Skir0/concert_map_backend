@@ -129,7 +129,7 @@ class EventSubmissionService:
             raise HTTPException(status_code=409, detail="Такое событие уже существует в базе данных")
 
         event = Event(
-            kudago_id=-submission.id,
+            timepad_id=-submission.id,
             title=submission.title,
             starts_at=submission.starts_at,
             place_name=submission.venue_name,

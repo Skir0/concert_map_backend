@@ -19,7 +19,7 @@
   <path d="M390 60h330v40H390z" class="head"/>
   <text x="555" y="86" class="tbl" text-anchor="middle">events</text>
   <text x="410" y="126">PK  id: integer</text>
-  <text x="410" y="151">UQ  kudago_id: integer</text>
+  <text x="410" y="151">UQ  timepad_id: integer</text>
   <text x="410" y="176">artist_name: text, nullable</text>
   <text x="410" y="201">title: text</text>
   <text x="410" y="226">starts_at: timestamptz</text>

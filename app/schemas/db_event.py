@@ -15,7 +15,7 @@ def format_user_datetime(value: datetime) -> str:
 
 class EventResponse(BaseModel):
     id: int
-    kudago_id: int
+    timepad_id: int
     artist_name: str | None
     title: str
     starts_at: datetime
@@ -36,7 +36,7 @@ class FrontendEventResponse(BaseModel):
     """Событие для фронтенда: дата в формате ДД.ММ.ГГГГ ЧЧ:ММ."""
 
     id: int
-    kudago_id: int
+    timepad_id: int
     title: str
     artist_name: str | None = None
     starts_at: str

@@ -122,7 +122,7 @@ async def test_create_submission_rejects_duplicate_existing_event(db_session: As
     db_session.add(
         Event(
             id=99,
-            kudago_id=999,
+            timepad_id=999,
             title="Existing Concert",
             starts_at=datetime.now(timezone.utc) + timedelta(days=5),
             place_name="Arena",
@@ -178,7 +178,7 @@ async def test_approve_submission_adds_event_and_xp(db_session: AsyncSession):
     )
     event = existing_event.scalar_one_or_none()
     assert event is not None
-    assert event.kudago_id == -submission.id
+    assert event.timepad_id == -submission.id
 
 
 @pytest.mark.asyncio
@@ -247,7 +247,7 @@ async def test_telegram_admin_approval_records_telegram_identity(db_session: Asy
     assert reviewed.reviewed_by_telegram_id == 9876543210
     assert second_reviewed.status == SubmissionStatus.APPROVED
     events = (await db_session.execute(select(Event))).scalars().all()
-    assert {event.kudago_id for event in events} == {-1, -2}
+    assert {event.timepad_id for event in events} == {-1, -2}
 
 
 @pytest.mark.asyncio

@@ -1,19 +1,19 @@
 import httpx
 import pytest
 
-from app.api import kudago_events
+from app.api import timepad_events
 from app.main import app
 
 
 @pytest.mark.asyncio
-async def test_concerts_endpoint_returns_503_when_kudago_is_unavailable(
+async def test_concerts_endpoint_returns_503_when_timepad_is_unavailable(
     monkeypatch,
 ):
     async def raise_timeout(*args, **kwargs):
         raise httpx.ConnectTimeout("connect timed out")
 
     monkeypatch.setattr(
-        kudago_events.kudago_service,
+        timepad_events.timepad_service,
         "get_events",
         raise_timeout,
     )
@@ -27,9 +27,9 @@ async def test_concerts_endpoint_returns_503_when_kudago_is_unavailable(
         transport=transport,
         base_url="http://test",
     ) as client:
-        response = await client.get("/api/kudago/events/")
+        response = await client.get("/api/timepad/events/")
 
     assert response.status_code == 503
     assert response.json() == {
-        "detail": "KudaGo API is unavailable",
+        "detail": "Timepad API is unavailable",
     }

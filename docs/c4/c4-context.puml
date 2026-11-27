@@ -7,9 +7,9 @@ Person(user, "Пользователь", "Регистрируется, вход
 Person(admin, "Администратор", "Модерирует предложенные события, управляет группами и пользователями")
 Person(event_admin, "Event-admin", "Редактирует закреплённые события и новости")
 
-System(concertmap, "ConcertMap", "Каталог событий, группы совместного посещения, заявки, модерация и синхронизация с KudaGo")
+System(concertmap, "ConcertMap", "Каталог событий, группы совместного посещения, заявки, модерация и синхронизация с Timepad")
 
-System_Ext(kudago, "KudaGo API", "Внешний каталог событий")
+System_Ext(timepad, "Timepad API", "Внешний каталог событий")
 System_Ext(tg_service, "Сервис Telegram-бота", "Создаёт Telegram-группы по запросу backend")
 System_Ext(mail, "SMTP-сервер", "Отправляет письма подтверждения и смены данных")
 
@@ -17,7 +17,7 @@ Rel(guest, concertmap, "Просматривает события и город�
 Rel(user, concertmap, "Работает через браузер", "HTTPS")
 Rel(admin, concertmap, "Модерирует через браузер", "HTTPS")
 Rel(event_admin, concertmap, "Управляет закреплёнными событиями и новостями", "HTTPS")
-Rel(concertmap, kudago, "Импортирует события и проксирует запросы", "HTTPS/JSON")
+Rel(concertmap, timepad, "Импортирует события и проксирует запросы", "HTTPS/JSON")
 Rel(concertmap, tg_service, "Создаёт группы", "HTTP/JSON")
 Rel(concertmap, mail, "Отправляет письма", "SMTP")
 

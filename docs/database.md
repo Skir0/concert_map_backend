@@ -51,10 +51,10 @@ alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
 | Таблица | Назначение | Ключевые ограничения |
 | ------- | ---------- | -------------------- |
 | `users` | Профиль, email, хеш пароля, подтверждение email, версия сессии, опыт | `email` уникален (может быть `NULL`); `id` — integer |
-| `events` | События из KudaGo и одобренные предложения пользователей | `kudago_id` уникален; индекс `(starts_at, id)`; индекс по `lower(btrim(city))` |
+| `events` | События из Timepad и одобренные предложения пользователей | `timepad_id` уникален; индекс `(starts_at, id)`; индекс по `lower(btrim(city))` |
 | `groups` | Группы совместного посещения события | `event_id` → `events.id`; счётчик участников и вместимость |
 | `applications` | Заявка пользователя на событие и его группа | `UNIQUE (event_id, user_id)`; `user_id` → `users.id`; `group_id` → `groups.id` |
-| `sync_runs` | Журнал запусков синхронизации KudaGo | Частичный `UNIQUE (city) WHERE status IN ('queued', 'running')` |
+| `sync_runs` | Журнал запусков синхронизации Timepad | Частичный `UNIQUE (city) WHERE status IN ('queued', 'running')` |
 | `event_submissions` | Предложения событий на модерацию | `status` — `pending`/`approved`/`rejected` (значения задаёт Enum приложения; на уровне БД CHECK не создаётся); `user_id`, `reviewed_by_admin_id`, `duplicate_of_event_id` — внешние ключи |
 | `user_experience_logs` | История начисления опыта | `user_id` → `users.id`; `delta` и `reason` обязательны |
 | `roles` | Роли `user`, `admin`, `event-admin` | `name` уникален |
@@ -88,9 +88,9 @@ alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 - `users.virify` — историческое имя флага подтверждения email; в коде
   используется как есть.
-- `events.kudago_id` уникален. При одобрении пользовательского предложения
-  создаётся событие с `kudago_id = 0`; повторное одобрение второго предложения
-  упрётся в это ограничение — известное ограничение текущей реализации.
+- `events.timepad_id` уникален. При одобрении пользовательского предложения
+  создаётся событие с `timepad_id = -submission.id`; положительные ID
+  зарезервированы для Timepad.
 - `applications` уникальна по паре «событие + пользователь», поэтому один
   пользователь не может иметь две заявки на одно событие.
 - `sync_runs` не даёт запустить вторую синхронизацию того же города, пока

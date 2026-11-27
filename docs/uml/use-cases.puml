@@ -7,7 +7,7 @@ actor "Гость" as guest
 actor "Пользователь" as user
 actor "Администратор" as admin
 actor "Event-admin" as event_admin
-actor "KudaGo API" as kudago <<external>>
+actor "Timepad API" as timepad <<external>>
 actor "Сервис Telegram-бота" as telegram <<external>>
 actor "SMTP-сервер" as smtp <<external>>
 
@@ -54,6 +54,6 @@ event_admin --> uc_event_admin
 uc_create_group ..> telegram : <<include>>
 uc_register ..> smtp : <<include>>
 uc_change ..> smtp : <<include>>
-uc_sync --> kudago
+uc_sync --> timepad
 
 @enduml

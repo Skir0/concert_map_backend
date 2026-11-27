@@ -5,13 +5,14 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
 from app.models.sync_run import SyncRun
-from app.services.sync_worker import run_kudago_sync
+from app.services.sync_worker import run_timepad_sync
+from app.schemas.timepad_event import normalize_city
 
 
 router = APIRouter(
@@ -24,11 +25,11 @@ PAGE_SIZE = 100
 ALL_CITIES_SCOPE = "__all__"
 
 
-@router.post("/kudago")
-async def sync_kudago_all(
+@router.post("/timepad")
+async def sync_timepad_all(
     db: AsyncSession = Depends(get_db),
 ):
-    """Детерминированно синхронизирует все события из KudaGo в БД.
+    """Детерминированно синхронизирует все события из Timepad в БД.
 
     Запрос блокируется до полного завершения синхронизации
     и возвращает итоговый результат.
@@ -36,8 +37,8 @@ async def sync_kudago_all(
     return await _run_sync(db, city=None)
 
 
-@router.post("/kudago/{city}")
-async def sync_kudago_city(
+@router.post("/timepad/{city}")
+async def sync_timepad_city(
     city: str = Path(..., min_length=1, max_length=32),
     db: AsyncSession = Depends(get_db),
 ):
@@ -54,6 +55,7 @@ async def _run_sync(
     city: str | None,
 ) -> JSONResponse:
     """Создаёт запись запуска, выполняет синхронизацию и отдаёт итог."""
+    city = normalize_city(city)
     scope = city or ALL_CITIES_SCOPE
     logger.info(
         "Sync request received: scope=%s city=%s page_size=%s",
@@ -88,7 +90,7 @@ async def _run_sync(
     )
 
     started = time.monotonic()
-    await run_kudago_sync(run.id, city, PAGE_SIZE)
+    await run_timepad_sync(run.id, city, PAGE_SIZE)
     duration = time.monotonic() - started
 
     await db.refresh(run)
@@ -127,7 +129,7 @@ async def _ensure_no_active_sync(
     """Отклоняет запрос, если синхронизация такого scope уже идёт."""
     active_sync = await db.scalar(
         select(SyncRun.id).where(
-            SyncRun.city == scope,
+            or_(SyncRun.city == scope, SyncRun.city == ALL_CITIES_SCOPE, scope == ALL_CITIES_SCOPE),
             SyncRun.status.in_(("queued", "running")),
         )
     )
@@ -166,7 +168,7 @@ def _build_run_payload(run: SyncRun, duration: float) -> dict[str, Any]:
     )
 
 
-@router.get("/kudago/{sync_id}")
+@router.get("/timepad/{sync_id}")
 async def get_sync_status(
     sync_id: int,
     db: AsyncSession = Depends(get_db),

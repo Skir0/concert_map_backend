@@ -1,16 +1,20 @@
 openapi: 3.1.0
 info:
   title: ConcertMap API
-  description: 'REST API сервиса ConcertMap: события, группы, заявки, пользователи, модерация и синхронизация с KudaGo. Аутентификация — HttpOnly-cookie `users_access_token` (JWT, HS256), которую устанавливает `POST /api/auth/login`. Ошибки — `{"detail": "..."}` (FastAPI), HTTP 422 — ошибки валидации. Спецификация сгенерирована из приложения (`GET /openapi.json`); при изменении маршрутов файл перегенерируется.'
+  description: 'REST API сервиса ConcertMap: события, группы, заявки, пользователи,
+    модерация и синхронизация с Timepad. Аутентификация — HttpOnly-cookie `users_access_token`
+    (JWT, HS256), которую устанавливает `POST /api/auth/login`. Ошибки — `{"detail":
+    "..."}` (FastAPI), HTTP 422 — ошибки валидации. Спецификация сгенерирована из
+    приложения (`GET /openapi.json`); при изменении маршрутов файл перегенерируется.'
   version: 1.0.0
 paths:
-  /api/kudago/events/:
+  /api/timepad/events/:
     get:
       tags:
-      - KudaGo Events
+      - Timepad Events
       summary: Get Events
-      description: Проксирует запрос страницы событий в KudaGo.
-      operationId: get_events_api_kudago_events__get
+      description: Проксирует запрос страницы событий в Timepad.
+      operationId: get_events_api_timepad_events__get
       parameters:
       - name: city
         in: query
@@ -19,9 +23,9 @@ paths:
           anyOf:
           - type: string
           - type: 'null'
-          description: Код города KudaGo, например msk
+          description: Название города, например Москва
           title: City
-        description: Код города KudaGo, например msk
+        description: Название города, например Москва
       - name: page
         in: query
         required: false
@@ -51,13 +55,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/kudago/events/{event_id}:
+  /api/timepad/events/{event_id}:
     get:
       tags:
-      - KudaGo Events
+      - Timepad Events
       summary: Get Event
-      description: Проксирует запрос одного события в KudaGo.
-      operationId: get_event_api_kudago_events__event_id__get
+      description: Проксирует запрос одного события в Timepad.
+      operationId: get_event_api_timepad_events__event_id__get
       parameters:
       - name: event_id
         in: path
@@ -250,36 +254,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/sync/kudago:
+  /api/sync/timepad:
     post:
       tags:
       - Sync
-      summary: Sync Kudago All
-      description: 'Детерминированно синхронизирует все события из KudaGo в БД.
+      summary: Sync Timepad All
+      description: 'Детерминированно синхронизирует все события из Timepad в БД.
 
 
         Запрос блокируется до полного завершения синхронизации
 
         и возвращает итоговый результат.'
-      operationId: sync_kudago_all_api_sync_kudago_post
+      operationId: sync_timepad_all_api_sync_timepad_post
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema: {}
-  /api/sync/kudago/{city}:
+  /api/sync/timepad/{city}:
     post:
       tags:
       - Sync
-      summary: Sync Kudago City
+      summary: Sync Timepad City
       description: 'Детерминированно синхронизирует события одного города в БД.
 
 
         Запрос блокируется до полного завершения синхронизации
 
         и возвращает итоговый результат.'
-      operationId: sync_kudago_city_api_sync_kudago__city__post
+      operationId: sync_timepad_city_api_sync_timepad__city__post
       parameters:
       - name: city
         in: path
@@ -301,13 +305,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/sync/kudago/{sync_id}:
+  /api/sync/timepad/{sync_id}:
     get:
       tags:
       - Sync
       summary: Get Sync Status
       description: Возвращает состояние запуска синхронизации по его идентификатору.
-      operationId: get_sync_status_api_sync_kudago__sync_id__get
+      operationId: get_sync_status_api_sync_timepad__sync_id__get
       parameters:
       - name: sync_id
         in: path
@@ -581,6 +585,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/db/groups/{group_id}/telegram-info:
+    get:
+      tags:
+      - DB Groups
+      summary: Get Telegram Group Info
+      operationId: get_telegram_group_info_api_db_groups__group_id__telegram_info_get
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          maximum: 2147483647
+          exclusiveMinimum: 0
+          title: Group Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramGroupInfoResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/db/groups/{group_id}/applications:
     post:
       tags:
@@ -605,41 +637,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GroupMembershipResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /api/db/groups/{group_id}/telegram-info:
-    get:
-      tags:
-      - DB Groups
-      summary: Get Telegram Group Info
-      description: Получает актуальную информацию и число участников группы через Telegram-бота.
-      operationId: get_telegram_group_info_api_db_groups__group_id__telegram_info_get
-      parameters:
-      - name: group_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          maximum: 2147483647
-          exclusiveMinimum: 0
-          title: Group Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TelegramGroupInfoResponse'
-        '404':
-          description: Group not found
-        '502':
-          description: Telegram group information service failed
-        '503':
-          description: Telegram group service is not configured
         '422':
           description: Validation Error
           content:
@@ -688,6 +685,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/users/count:
+    get:
+      tags:
+      - Users
+      summary: Count Users
+      operationId: count_users_api_users_count_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - APIKeyCookie: []
   /api/users/me/events:
     get:
       tags:
@@ -958,7 +969,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EventSubmissionRead'
-                title: Response List My Event Submissions Api Users Me Event Submissions Get
+                title: Response List My Event Submissions Api Users Me Event Submissions
+                  Get
         '422':
           description: Validation Error
           content:
@@ -1068,7 +1080,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EventSubmissionAdminRead'
-                title: Response List Event Submissions Api Admin Event Submissions Get
+                title: Response List Event Submissions Api Admin Event Submissions
+                  Get
         '422':
           description: Validation Error
           content:
@@ -1583,22 +1596,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-
-
   /api/events/{event_id}/news:
     get:
       tags:
-        - Frontend Events
-      summary: Get Event news
-      description: Отдаёт новости события по внутреннему идентификатору. Если событие существует, но новостей нет, возвращается пустой список.
-      operationId: get_event_api_events__event_id__news_get
+      - Frontend Events
+      summary: Get Event News
+      operationId: get_event_news_api_events__event_id__news_get
       parameters:
-        - name: event_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Event Id
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
       responses:
         '200':
           description: Successful Response
@@ -1608,8 +1618,13 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/NewsResponse'
-        '404':
-          description: Event not found
+                title: Response Get Event News Api Events  Event Id  News Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/event-admin/events:
     get:
       tags:
@@ -1713,10 +1728,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NewsResponse'
-        '403':
-          description: Insufficient role or event access
-        '404':
-          description: Event not found
         '422':
           description: Validation Error
           content:
@@ -1757,10 +1768,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NewsResponse'
-        '403':
-          description: Insufficient role or event access
-        '404':
-          description: Event or news not found
         '422':
           description: Validation Error
           content:
@@ -1790,10 +1797,510 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '403':
-          description: Insufficient role or event access
-        '404':
-          description: Event or news not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/internal/telegram/event-submissions:
+    get:
+      tags:
+      - Telegram Moderation
+      summary: List Pending Submissions
+      operationId: list_pending_submissions_api_internal_telegram_event_submissions_get
+      parameters:
+      - name: telegram_user_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          exclusiveMinimum: 0
+          title: Telegram User Id
+      - name: X-Telegram-Moderation-Token
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Telegram-Moderation-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventSubmissionAdminRead'
+                title: Response List Pending Submissions Api Internal Telegram Event
+                  Submissions Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/internal/telegram/event-submissions/{submission_id}/review:
+    post:
+      tags:
+      - Telegram Moderation
+      summary: Review Submission
+      operationId: review_submission_api_internal_telegram_event_submissions__submission_id__review_post
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Submission Id
+      - name: X-Telegram-Moderation-Token
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Telegram-Moderation-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramSubmissionReview'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubmissionRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/geocoding/search:
+    get:
+      tags:
+      - Geocoding
+      summary: Search Location
+      operationId: search_location_api_geocoding_search_get
+      parameters:
+      - name: query
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 255
+          title: Query
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 5
+          minimum: 1
+          default: 5
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeocodingSearchResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/chats:
+    post:
+      tags:
+      - Support
+      summary: Create Chat
+      operationId: create_chat_api_support_chats_post
+      security:
+      - APIKeyCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCreate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportChatResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Support
+      summary: Get User Chats
+      operationId: get_user_chats_api_support_chats_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/SupportChatStatus'
+          - type: 'null'
+          title: Status
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/chats/{chat_id}:
+    get:
+      tags:
+      - Support
+      summary: Get Chat
+      operationId: get_chat_api_support_chats__chat_id__get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: chat_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Chat Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportChatResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/chats/{chat_id}/messages:
+    get:
+      tags:
+      - Support
+      summary: Get Chat Messages
+      operationId: get_chat_messages_api_support_chats__chat_id__messages_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: chat_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Chat Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Before
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/chats/{chat_id}/close:
+    post:
+      tags:
+      - Support
+      summary: Close Chat
+      operationId: close_chat_api_support_chats__chat_id__close_post
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: chat_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Chat Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatClose'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportChatResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/admin/chats:
+    get:
+      tags:
+      - Support Admin
+      summary: Get Admin Chats
+      operationId: get_admin_chats_api_support_admin_chats_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/SupportChatStatus'
+          - type: 'null'
+          title: Status
+      - name: assigned_admin_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0
+          - type: 'null'
+          title: Assigned Admin Id
+      - name: user_query
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: User Query
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminChatPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/admin/chats/{chat_id}:
+    get:
+      tags:
+      - Support Admin
+      summary: Get Admin Chat
+      operationId: get_admin_chat_api_support_admin_chats__chat_id__get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: chat_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Chat Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminChatResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/admin/chats/{chat_id}/messages:
+    get:
+      tags:
+      - Support Admin
+      summary: Get Admin Chat Messages
+      operationId: get_admin_chat_messages_api_support_admin_chats__chat_id__messages_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: chat_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Chat Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Before
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/admin/chats/{chat_id}/status:
+    patch:
+      tags:
+      - Support Admin
+      summary: Update Chat Status
+      operationId: update_chat_status_api_support_admin_chats__chat_id__status_patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: chat_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Chat Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatStatusUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportChatResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/admin/chats/{chat_id}/assignee:
+    patch:
+      tags:
+      - Support Admin
+      summary: Update Chat Assignee
+      operationId: update_chat_assignee_api_support_admin_chats__chat_id__assignee_patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: chat_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Chat Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatAssigneeUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportChatResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /:
     get:
       summary: Root
@@ -1845,6 +2352,81 @@ components:
       required:
       - group_id
       title: AdminApplicationUpdate
+    AdminChatPage:
+      properties:
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        items:
+          items:
+            $ref: '#/components/schemas/AdminChatResponse'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: AdminChatPage
+    AdminChatResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        user_id:
+          type: integer
+          title: User Id
+        assigned_admin_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Assigned Admin Id
+        status:
+          $ref: '#/components/schemas/SupportChatStatus'
+        subject:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subject
+        last_message_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Message At
+        closed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closed At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        user:
+          $ref: '#/components/schemas/SupportUserResponse'
+        assigned_admin:
+          anyOf:
+          - $ref: '#/components/schemas/SupportUserResponse'
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - user_id
+      - assigned_admin_id
+      - status
+      - subject
+      - last_message_at
+      - closed_at
+      - created_at
+      - updated_at
+      - user
+      title: AdminChatResponse
     AdminGroupDetail:
       properties:
         group:
@@ -1940,6 +2522,65 @@ components:
       required:
       - token
       title: ChangeConfirmation
+    ChatAssigneeUpdate:
+      properties:
+        admin_id:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Admin Id
+      additionalProperties: false
+      type: object
+      title: ChatAssigneeUpdate
+    ChatClose:
+      properties:
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Reason
+      additionalProperties: false
+      type: object
+      title: ChatClose
+    ChatCreate:
+      properties:
+        subject:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Subject
+      additionalProperties: false
+      type: object
+      title: ChatCreate
+    ChatPage:
+      properties:
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        items:
+          items:
+            $ref: '#/components/schemas/SupportChatResponse'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: ChatPage
+    ChatStatusUpdate:
+      properties:
+        status:
+          $ref: '#/components/schemas/SupportChatStatus'
+      additionalProperties: false
+      type: object
+      required:
+      - status
+      title: ChatStatusUpdate
     CityCount:
       properties:
         city:
@@ -2058,9 +2699,9 @@ components:
         id:
           type: integer
           title: Id
-        kudago_id:
+        timepad_id:
           type: integer
-          title: Kudago Id
+          title: Timepad Id
         artist_name:
           anyOf:
           - type: string
@@ -2101,7 +2742,7 @@ components:
       type: object
       required:
       - id
-      - kudago_id
+      - timepad_id
       - artist_name
       - title
       - starts_at
@@ -2111,72 +2752,6 @@ components:
       - longitude
       - event_url
       title: EventResponse
-    NewsCreate:
-      properties:
-        title:
-          type: string
-          maxLength: 255
-          minLength: 1
-          title: Title
-        url:
-          anyOf:
-          - type: string
-            maxLength: 2048
-          - type: 'null'
-          title: Url
-      additionalProperties: false
-      type: object
-      required:
-      - title
-      title: NewsCreate
-    NewsUpdate:
-      properties:
-        title:
-          anyOf:
-          - type: string
-            maxLength: 255
-            minLength: 1
-          - type: 'null'
-          title: Title
-        url:
-          anyOf:
-          - type: string
-            maxLength: 2048
-          - type: 'null'
-          title: Url
-      additionalProperties: false
-      minProperties: 1
-      type: object
-      title: NewsUpdate
-    NewsResponse:
-      properties:
-        id:
-          type: integer
-          title: Id
-        title:
-          type: string
-          title: Title
-        event_id:
-          type: integer
-          title: Event Id
-        event_admin_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Event Admin Id
-        url:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Url
-      type: object
-      required:
-      - id
-      - title
-      - event_id
-      - event_admin_id
-      - url
-      title: NewsResponse
     EventSubmissionAdminRead:
       properties:
         id:
@@ -2262,6 +2837,11 @@ components:
           - type: integer
           - type: 'null'
           title: Reviewed By Admin Id
+        reviewed_by_telegram_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Reviewed By Telegram Id
         created_at:
           type: string
           format: date-time
@@ -2474,6 +3054,11 @@ components:
           - type: integer
           - type: 'null'
           title: Reviewed By Admin Id
+        reviewed_by_telegram_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Reviewed By Telegram Id
         created_at:
           type: string
           format: date-time
@@ -2518,9 +3103,9 @@ components:
         id:
           type: integer
           title: Id
-        kudago_id:
+        timepad_id:
           type: integer
-          title: Kudago Id
+          title: Timepad Id
         title:
           type: string
           title: Title
@@ -2560,7 +3145,7 @@ components:
       type: object
       required:
       - id
-      - kudago_id
+      - timepad_id
       - title
       - starts_at
       title: FrontendEventResponse
@@ -2581,6 +3166,41 @@ components:
       - events
       title: FrontendEventsResponse
       description: 'Полный ответ фронтенду: все валидные события за один запрос.'
+    GeocodingResult:
+      properties:
+        name:
+          type: string
+          title: Name
+        display_name:
+          type: string
+          title: Display Name
+        latitude:
+          type: number
+          title: Latitude
+        longitude:
+          type: number
+          title: Longitude
+      type: object
+      required:
+      - name
+      - display_name
+      - latitude
+      - longitude
+      title: GeocodingResult
+    GeocodingSearchResponse:
+      properties:
+        query:
+          type: string
+          title: Query
+        results:
+          items:
+            $ref: '#/components/schemas/GeocodingResult'
+          type: array
+          title: Results
+      type: object
+      required:
+      - query
+      title: GeocodingSearchResponse
     GroupMembershipResponse:
       properties:
         group:
@@ -2592,39 +3212,6 @@ components:
       - group
       - application
       title: GroupMembershipResponse
-    TelegramGroupInfoResponse:
-      properties:
-        group_id:
-          type: integer
-          title: Group Id
-        event_id:
-          type: integer
-          title: Event Id
-        title:
-          type: string
-          title: Title
-        username:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Username
-        invite_url:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Invite Url
-        member_count:
-          type: integer
-          title: Member Count
-      type: object
-      required:
-      - group_id
-      - event_id
-      - title
-      - username
-      - invite_url
-      - member_count
-      title: TelegramGroupInfoResponse
     GroupResponse:
       properties:
         id:
@@ -2696,6 +3283,87 @@ components:
       - email
       - password
       title: LoginRequest
+    MessagePage:
+      properties:
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        items:
+          items:
+            $ref: '#/components/schemas/SupportMessageResponse'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: MessagePage
+    NewsCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Url
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      title: NewsCreate
+    NewsResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        title:
+          type: string
+          title: Title
+        event_id:
+          type: integer
+          title: Event Id
+        event_admin_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Event Admin Id
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+      type: object
+      required:
+      - id
+      - title
+      - event_id
+      - event_admin_id
+      - url
+      title: NewsResponse
+    NewsUpdate:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Title
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Url
+      additionalProperties: false
+      type: object
+      title: NewsUpdate
     PasswordChangeConfirmation:
       properties:
         token:
@@ -2785,7 +3453,178 @@ components:
       - platform
       - title
       - url
+      - published_at
       title: SocialPostResponse
+    SupportChatResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        user_id:
+          type: integer
+          title: User Id
+        assigned_admin_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Assigned Admin Id
+        status:
+          $ref: '#/components/schemas/SupportChatStatus'
+        subject:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subject
+        last_message_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Message At
+        closed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closed At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - user_id
+      - assigned_admin_id
+      - status
+      - subject
+      - last_message_at
+      - closed_at
+      - created_at
+      - updated_at
+      title: SupportChatResponse
+    SupportChatStatus:
+      type: string
+      enum:
+      - open
+      - in_progress
+      - waiting_user
+      - waiting_admin
+      - closed
+      title: SupportChatStatus
+    SupportMessageResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        chat_id:
+          type: integer
+          title: Chat Id
+        sender_id:
+          type: integer
+          title: Sender Id
+        sender_type:
+          type: string
+          title: Sender Type
+        client_message_id:
+          type: string
+          format: uuid
+          title: Client Message Id
+        body:
+          type: string
+          title: Body
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - chat_id
+      - sender_id
+      - sender_type
+      - client_message_id
+      - body
+      - created_at
+      title: SupportMessageResponse
+    SupportUserResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+      type: object
+      required:
+      - id
+      - name
+      - email
+      title: SupportUserResponse
+    TelegramGroupInfoResponse:
+      properties:
+        group_id:
+          type: integer
+          title: Group Id
+        event_id:
+          type: integer
+          title: Event Id
+        title:
+          type: string
+          title: Title
+        username:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Username
+        invite_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Invite Url
+        member_count:
+          type: integer
+          title: Member Count
+      type: object
+      required:
+      - group_id
+      - event_id
+      - title
+      - username
+      - invite_url
+      - member_count
+      title: TelegramGroupInfoResponse
+    TelegramSubmissionReview:
+      properties:
+        telegram_user_id:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Telegram User Id
+        action:
+          type: string
+          enum:
+          - approve
+          - reject
+          title: Action
+        rejection_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rejection Reason
+      type: object
+      required:
+      - telegram_user_id
+      - action
+      title: TelegramSubmissionReview
     UserAgeUpdate:
       properties:
         age:
@@ -2893,8 +3732,8 @@ tags:
   description: События и города для клиентского приложения.
 - name: DB Events
   description: События, сохранённые в локальной базе данных.
-- name: KudaGo Events
-  description: Прокси-доступ к событиям внешнего API KudaGo.
+- name: Timepad Events
+  description: Прокси-доступ к событиям внешнего API Timepad.
 - name: DB Groups
   description: Создание групп и присоединение к ним.
 - name: Users
@@ -2902,9 +3741,6 @@ tags:
 - name: Admin
   description: Операции администратора, защищённые RBAC.
 - name: Sync
-  description: Синхронизация событий из KudaGo.
+  description: Синхронизация событий из Timepad.
 - name: system
   description: Проверка доступности сервера.
-servers:
-- url: /
-  description: Текущий сервер (локально — http://localhost:8000)

@@ -36,7 +36,7 @@ async def test_sync_all_is_deterministic_and_returns_final_result(
     started_at = datetime(2026, 10, 8, 12, 0, tzinfo=timezone.utc)
     finished_at = datetime(2026, 10, 8, 12, 1, tzinfo=timezone.utc)
 
-    async def fake_run_kudago_sync(sync_id, city, page_size):
+    async def fake_run_timepad_sync(sync_id, city, page_size):
         run = created_runs[sync_id - 1]
         run.status = "succeeded"
         run.started_at = started_at
@@ -48,8 +48,8 @@ async def test_sync_all_is_deterministic_and_returns_final_result(
         run.skipped = 1
 
     monkeypatch.setattr(
-        "app.api.sync.run_kudago_sync",
-        fake_run_kudago_sync,
+        "app.api.sync.run_timepad_sync",
+        fake_run_timepad_sync,
     )
     app.dependency_overrides[sync_module.get_db] = fake_get_db
 
@@ -59,7 +59,7 @@ async def test_sync_all_is_deterministic_and_returns_final_result(
             transport=transport,
             base_url="http://test",
         ) as client:
-            response = await client.post("/api/sync/kudago")
+            response = await client.post("/api/sync/timepad")
     finally:
         app.dependency_overrides.pop(sync_module.get_db, None)
 
@@ -105,7 +105,7 @@ async def test_sync_city_runs_deterministically_for_one_city(
     async def fake_get_db():
         yield fake_session
 
-    async def fake_run_kudago_sync(sync_id, city, page_size):
+    async def fake_run_timepad_sync(sync_id, city, page_size):
         calls.append(city)
         run = created_runs[sync_id - 1]
         run.status = "succeeded"
@@ -113,8 +113,8 @@ async def test_sync_city_runs_deterministically_for_one_city(
         run.finished_at = datetime.now(timezone.utc)
 
     monkeypatch.setattr(
-        "app.api.sync.run_kudago_sync",
-        fake_run_kudago_sync,
+        "app.api.sync.run_timepad_sync",
+        fake_run_timepad_sync,
     )
     app.dependency_overrides[sync_module.get_db] = fake_get_db
 
@@ -124,15 +124,15 @@ async def test_sync_city_runs_deterministically_for_one_city(
             transport=transport,
             base_url="http://test",
         ) as client:
-            response = await client.post("/api/sync/kudago/msk")
+            response = await client.post("/api/sync/timepad/msk")
     finally:
         app.dependency_overrides.pop(sync_module.get_db, None)
 
     assert response.status_code == 200
-    assert calls == ["msk"]
+    assert calls == ["Москва"]
     body = response.json()
     assert body["scope"] == "city"
-    assert body["city"] == "msk"
+    assert body["city"] == "Москва"
     assert body["status"] == "succeeded"
 
 
@@ -159,16 +159,16 @@ async def test_sync_returns_502_when_sync_fails(monkeypatch):
     async def fake_get_db():
         yield fake_session
 
-    async def fake_run_kudago_sync(sync_id, city, page_size):
+    async def fake_run_timepad_sync(sync_id, city, page_size):
         run = created_runs[sync_id - 1]
         run.status = "failed"
-        run.error = "TimeoutException: KudaGo did not respond"
+        run.error = "TimeoutException: Timepad did not respond"
         run.started_at = datetime.now(timezone.utc)
         run.finished_at = datetime.now(timezone.utc)
 
     monkeypatch.setattr(
-        "app.api.sync.run_kudago_sync",
-        fake_run_kudago_sync,
+        "app.api.sync.run_timepad_sync",
+        fake_run_timepad_sync,
     )
     app.dependency_overrides[sync_module.get_db] = fake_get_db
 
@@ -178,7 +178,7 @@ async def test_sync_returns_502_when_sync_fails(monkeypatch):
             transport=transport,
             base_url="http://test",
         ) as client:
-            response = await client.post("/api/sync/kudago")
+            response = await client.post("/api/sync/timepad")
     finally:
         app.dependency_overrides.pop(sync_module.get_db, None)
 
@@ -210,7 +210,7 @@ async def test_events_endpoint_returns_all_valid_events_with_readable_dates(
         return [
             Event(
                 id=1,
-                kudago_id=100,
+                timepad_id=100,
                 title="Concert",
                 artist_name="Artist",
                 starts_at=datetime(

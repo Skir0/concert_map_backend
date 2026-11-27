@@ -45,7 +45,7 @@ async def database_client(verification_mail):
             await connection.run_sync(Base.metadata.create_all)
         async with sessions.begin() as session:
             session.add_all([
-                Event(id=i, kudago_id=100+i, title=f"Concert {i}", starts_at=datetime.now(timezone.utc))
+                Event(id=i, timepad_id=100+i, title=f"Concert {i}", starts_at=datetime.now(timezone.utc))
                 for i in (1, 2)
             ])
 

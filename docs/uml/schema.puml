@@ -19,7 +19,7 @@ entity "users" as users {
 entity "events" as events {
   * id : integer <<PK>>
   --
-  * kudago_id : integer <<UNIQUE>>
+  * timepad_id : integer <<UNIQUE>>
   artist_name : text
   * title : text
   * starts_at : timestamptz
