@@ -11,6 +11,9 @@ class Settings(BaseSettings):
 
     database_url: str
     jwt_secret_key: SecretStr = Field(min_length=32)
+    # URL-safe base64 of a 32-byte key. A derived JWT-based fallback exists only
+    # for backwards compatibility; production deployments should set this.
+    support_message_encryption_key: SecretStr | None = None
     access_token_expire_minutes: int = Field(default=60, gt=0)
     auth_cookie_secure: bool = True
     base_url: str = "http://localhost:8000"
