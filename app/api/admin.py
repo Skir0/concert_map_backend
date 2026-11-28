@@ -20,7 +20,10 @@ from app.schemas.db_event import EventResponse
 from app.schemas.event_submission import EventSubmissionAdminRead, EventSubmissionReviewAction
 from app.schemas.group import ApplicationResponse, GroupResponse
 from app.schemas.user import UserResponse
+from app.schemas.news import AdminNewsCreate, AdminNewsUpdate, NewsResponse
 from app.services.event_submission import EventSubmissionService
+from app.services.news import NewsService
+from app.api.notifications_ws import publish_global_news
 
 
 router = APIRouter(
@@ -28,6 +31,87 @@ router = APIRouter(
     tags=["Admin"],
     dependencies=[Depends(require_role("admin"))],
 )
+
+
+@router.get("/news", response_model=list[NewsResponse])
+async def list_news(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    is_global: bool | None = Query(default=None),
+    event_id: int | None = Query(default=None, gt=0),
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await NewsService(db).list_all(
+        limit=limit, offset=skip, is_global=is_global, event_id=event_id
+    )
+
+
+@router.post("/news", response_model=NewsResponse, status_code=201)
+async def create_global_news(
+    data: AdminNewsCreate,
+    admin: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        news = await NewsService(db).create(
+            admin,
+            title=data.title,
+            url=data.url,
+            event_id=data.event_id,
+            is_global=data.is_global,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if news.is_global:
+        await publish_global_news(news)
+    return news
+
+
+@router.get("/news/{news_id}", response_model=NewsResponse)
+async def get_news(
+    news_id: int,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        return await NewsService(db).get(news_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.patch("/news/{news_id}", response_model=NewsResponse)
+async def update_global_news(
+    news_id: int,
+    data: AdminNewsUpdate,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        service = NewsService(db)
+        existing = await service.get(news_id)
+        was_global = existing.is_global
+        news = await service.update(news_id, **data.model_dump(exclude_unset=True))
+        if news.is_global and not was_global:
+            await publish_global_news(news)
+        return news
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.delete("/news/{news_id}", status_code=204)
+async def delete_global_news(
+    news_id: int,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await NewsService(db).delete(news_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return None
 
 
 @router.get("/event-submissions", response_model=list[EventSubmissionAdminRead])

@@ -23,6 +23,7 @@ from app.api.auth import router as auth_router
 from app.api.account_changes import router as account_changes_router
 from app.api.groups import router as groups_router
 from app.api.users import router as users_router
+from app.api.news import router as news_router
 from app.api.admin import router as admin_router
 from app.api.events import router as events_router
 from app.api.event_admin import router as event_admin_router
@@ -30,6 +31,7 @@ from app.api.telegram_moderation import router as telegram_moderation_router
 from app.api.geocoding import router as geocoding_router
 from app.api.support import router as support_router, admin_router as support_admin_router
 from app.api.support_ws import support_websocket
+from app.api.notifications_ws import notifications_websocket
 from app.api.support_page import router as support_page_router
 
 
@@ -169,6 +171,7 @@ app.include_router(auth_router)
 app.include_router(account_changes_router)
 app.include_router(groups_router)
 app.include_router(users_router)
+app.include_router(news_router)
 app.include_router(admin_router)
 app.include_router(events_router)
 app.include_router(event_admin_router)
@@ -182,6 +185,11 @@ app.include_router(support_page_router)
 @app.websocket("/ws/support")
 async def support_ws(websocket: WebSocket):
     await support_websocket(websocket)
+
+
+@app.websocket("/ws/notifications")
+async def notifications_ws(websocket: WebSocket):
+    await notifications_websocket(websocket)
 
 
 @app.get("/")

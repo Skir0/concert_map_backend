@@ -7,6 +7,7 @@ from app.schemas.admin import EventAdminUpdate
 from app.schemas.db_event import EventResponse
 from app.schemas.news import NewsCreate, NewsResponse, NewsUpdate
 from app.services.event_admin import EventAdminService
+from app.services.news import NewsService
 
 
 router = APIRouter(prefix="/api/event-admin", tags=["Event Admin"])
@@ -58,10 +59,12 @@ async def create_event_news(
     user: User = Depends(require_any_role("event-admin", "admin")),
     db=Depends(get_db),
 ):
+    if data.is_global:
+        raise HTTPException(status_code=422, detail="Event news cannot set is_global=true")
     if not await user_can_manage_event(user, event_id, db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
     try:
-        return await EventAdminService(db).create_news(
+        return await NewsService(db).create_for_event(
             user,
             event_id,
             title=data.title,
@@ -82,7 +85,7 @@ async def update_event_news(
     if not await user_can_manage_event(user, event_id, db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
     try:
-        return await EventAdminService(db).update_news(
+        return await NewsService(db).update_for_event(
             user,
             event_id,
             news_id,
@@ -107,10 +110,41 @@ async def delete_event_news(
     if not await user_can_manage_event(user, event_id, db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
     try:
-        await EventAdminService(db).delete_news(user, event_id, news_id)
+        await NewsService(db).delete_for_event(user, event_id, news_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return None
+
+
+@router.get("/events/{event_id}/news", response_model=list[NewsResponse])
+async def list_event_news_for_admin(
+    event_id: int,
+    user: User = Depends(require_any_role("event-admin", "admin")),
+    db=Depends(get_db),
+):
+    try:
+        return await NewsService(db).list_for_event(user, event_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
+@router.get("/events/{event_id}/news/{news_id}", response_model=NewsResponse)
+async def get_event_news_for_admin(
+    event_id: int,
+    news_id: int,
+    user: User = Depends(require_any_role("event-admin", "admin")),
+    db=Depends(get_db),
+):
+    try:
+        return await NewsService(db).get_for_event(user, event_id, news_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
