@@ -16,6 +16,7 @@ from app.services.support import (
     assign_admin, change_status, create_or_get_chat, get_chat_for_access,
     list_admin_chats, list_messages, list_user_chats, send_message,
 )
+from app.services.support_crypto import decrypt_message
 
 
 router = APIRouter(prefix="/api/support", tags=["Support"])
@@ -27,13 +28,23 @@ admin_router = APIRouter(
 
 
 def message_response(message: SupportMessage, chat_user_id: int) -> SupportMessageResponse:
+    if message.ciphertext:
+        body = decrypt_message(
+            message.ciphertext,
+            message.key_version,
+            message.chat_id,
+            message.client_message_id,
+        )
+    else:
+        # Compatibility with non-persisted SupportMessage objects used by old tests.
+        body = message.body or ""
     return SupportMessageResponse(
         id=message.id,
         chat_id=message.chat_id,
         sender_id=message.sender_id,
         sender_type="user" if message.sender_id == chat_user_id else "admin",
         client_message_id=message.client_message_id,
-        body=message.body,
+        body=body,
         created_at=message.created_at,
     )
 

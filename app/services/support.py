@@ -15,6 +15,7 @@ from app.models.rbac import AdminAuditLog, Role, user_roles
 from app.models.support import SupportChat, SupportChatStatus, SupportMessage
 from app.models.user import User
 from app.schemas.support import ChatCreate
+from app.services.support_crypto import encrypt_message
 
 
 ALLOWED_STATUS_TRANSITIONS: dict[SupportChatStatus, set[SupportChatStatus]] = {
@@ -208,11 +209,13 @@ async def send_message(
         return existing, chat, False
 
     now = datetime.now(timezone.utc)
+    ciphertext, key_version = encrypt_message(body, chat.id, client_message_id)
     message = SupportMessage(
         chat_id=chat.id,
         sender_id=user.id,
         client_message_id=client_message_id,
-        body=body,
+        ciphertext=ciphertext,
+        key_version=key_version,
         created_at=now,
     )
     db.add(message)

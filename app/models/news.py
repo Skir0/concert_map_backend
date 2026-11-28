@@ -4,6 +4,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -23,6 +25,11 @@ if TYPE_CHECKING:
 class News(Base):
     __tablename__ = "news"
     __table_args__ = (
+        CheckConstraint(
+            "(is_global = true AND event_id IS NULL) OR "
+            "(is_global = false AND event_id IS NOT NULL)",
+            name="ck_news_global_event_consistency",
+        ),
         UniqueConstraint(
             "event_id",
             "source_url",
@@ -36,8 +43,11 @@ class News(Base):
     event_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("events.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
         index=True,
+    )
+    is_global: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false", index=True
     )
     event_admin_id: Mapped[int | None] = mapped_column(
         Integer,
@@ -58,5 +68,5 @@ class News(Base):
         nullable=True,
     )
 
-    event: Mapped[Event] = relationship(back_populates="news")
+    event: Mapped[Event | None] = relationship(back_populates="news")
     event_admin: Mapped[User | None] = relationship(back_populates="created_news")

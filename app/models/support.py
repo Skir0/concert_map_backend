@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 from uuid import UUID
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, Text, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, LargeBinary, Text, UniqueConstraint, func, text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -96,10 +96,23 @@ class SupportMessage(Base):
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     client_message_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
-    body: Mapped[str] = mapped_column(Text, nullable=False)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    key_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
     chat: Mapped[SupportChat] = relationship(back_populates="messages")
     sender: Mapped[User] = relationship()
+
+    # Compatibility only for tests/short-lived in-memory objects. This is not
+    # mapped to a database column and must not be used for persisted messages.
+    _legacy_body: ClassVar[str | None] = None
+
+    @property
+    def body(self) -> str | None:
+        return self._legacy_body
+
+    @body.setter
+    def body(self, value: str) -> None:
+        self._legacy_body = value

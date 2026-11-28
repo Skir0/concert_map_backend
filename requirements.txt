@@ -16,6 +16,7 @@ fastapi-mail
 itsdangerous
 PyJWT
 pwdlib[argon2]
+cryptography
 
 pytest
 pytest-asyncio

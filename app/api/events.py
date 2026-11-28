@@ -13,6 +13,7 @@ from app.schemas.db_event import (
 )
 from app.schemas.news import NewsResponse
 from app.services.events import EventService, add_three_months
+from app.services.news import NewsService
 
 
 router = APIRouter(
@@ -280,7 +281,7 @@ async def get_event_news(
     event_id: int,
     db: AsyncSession = Depends(get_db),
 ):
-    event_news = await EventService(db).get_event_news(event_id)
+    event_news = await NewsService(db).list_for_event_public(event_id)
 
     if event_news is None:
         raise HTTPException(status_code=404, detail="Event not found")
