@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from app.core.dependencies import get_user_from_token
 from app.db.database import async_session
 from app.schemas.support import WSEvent, WSInboundEvent, WSMessageData
-from app.services.support import get_chat_for_access, send_message
+from app.services.support import get_chat_for_access, is_admin, mark_chat_read, send_message
 from app.api.support import message_response
 
 
@@ -29,13 +29,16 @@ class SupportConnectionManager:
     def __init__(self):
         self._connections: dict[int, set[WebSocket]] = defaultdict(set)
         self._subscriptions: dict[int, set[WebSocket]] = defaultdict(set)
+        self._admin_connections: set[WebSocket] = set()
         self._message_attempts: dict[int, deque[float]] = defaultdict(deque)
         self._lock = asyncio.Lock()
 
-    async def connect(self, user_id: int, websocket: WebSocket):
+    async def connect(self, user_id: int, websocket: WebSocket, is_admin: bool = False):
         await websocket.accept()
         async with self._lock:
             self._connections[user_id].add(websocket)
+            if is_admin:
+                self._admin_connections.add(websocket)
 
     async def disconnect(self, user_id: int, websocket: WebSocket):
         async with self._lock:
@@ -44,6 +47,7 @@ class SupportConnectionManager:
             # останется во всех чатах, к которым он подключался.
             for subscribers in self._subscriptions.values():
                 subscribers.discard(websocket)
+            self._admin_connections.discard(websocket)
 
     async def join(self, chat_id: int, websocket: WebSocket):
         async with self._lock:
@@ -62,6 +66,11 @@ class SupportConnectionManager:
     async def broadcast_chat(self, chat_id: int, payload: dict, exclude: WebSocket | None = None):
         async with self._lock:
             recipients = list(self._subscriptions.get(chat_id, set()))
+        await asyncio.gather(*(self.send(ws, payload) for ws in recipients if ws is not exclude))
+
+    async def broadcast_admin(self, payload: dict, exclude: WebSocket | None = None):
+        async with self._lock:
+            recipients = list(self._admin_connections)
         await asyncio.gather(*(self.send(ws, payload) for ws in recipients if ws is not exclude))
 
     async def allow_message(self, user_id: int) -> bool:
@@ -95,7 +104,12 @@ async def support_websocket(websocket: WebSocket):
             await websocket.close(code=1008, reason="Authentication required")
             return
 
-    await manager.connect(user.id, websocket)
+    async with async_session() as db:
+        try:
+            user_is_admin = await is_admin(db, user.id)
+        except Exception:
+            user_is_admin = False
+    await manager.connect(user.id, websocket, is_admin=user_is_admin)
     connection_id = str(uuid4())
     await manager.send(websocket, {
         "event": "connection_ready",
@@ -141,7 +155,33 @@ async def support_websocket(websocket: WebSocket):
                         await manager.send(websocket, {"event": "message_sent", "request_id": inbound.request_id, "data": {"message": response}})
                         if created:
                             await manager.broadcast_chat(chat_id, {"event": "new_message", "data": {"message": response}}, exclude=websocket)
-                            await manager.broadcast_chat(chat_id, {"event": "chat_updated", "data": {"chat_id": chat_id, "status": changed_chat.status, "last_message_at": changed_chat.last_message_at.isoformat() if changed_chat.last_message_at else None}})
+                            chat_payload = {
+                                "id": changed_chat.id,
+                                "user_id": changed_chat.user_id,
+                                "assigned_admin_id": changed_chat.assigned_admin_id,
+                                "status": changed_chat.status.value,
+                                "subject": changed_chat.subject,
+                                "last_message_at": changed_chat.last_message_at.isoformat() if changed_chat.last_message_at else None,
+                                "closed_at": changed_chat.closed_at.isoformat() if changed_chat.closed_at else None,
+                                "created_at": changed_chat.created_at.isoformat(),
+                                "updated_at": changed_chat.updated_at.isoformat(),
+                            }
+                            await manager.broadcast_chat(chat_id, {"event": "chat_updated", "data": {"chat": chat_payload}})
+                            await manager.broadcast_admin({"event": "support_chat_updated", "data": {"chat": chat_payload}})
+                    elif inbound.event == WSEvent.MARK_READ:
+                        read_cursor = data.get("last_read_message_id")
+                        if read_cursor is not None and (not isinstance(read_cursor, int) or isinstance(read_cursor, bool) or read_cursor < 0):
+                            raise HTTPException(status_code=422, detail="Invalid read cursor")
+                        read = await mark_chat_read(db, user, chat_id, read_cursor)
+                        payload = {
+                            "chat_id": read.chat_id,
+                            "user_id": read.user_id,
+                            "last_read_message_id": read.last_read_message_id,
+                            "updated_at": read.updated_at.isoformat(),
+                        }
+                        await manager.send(websocket, {"event": "read_updated", "request_id": inbound.request_id, "data": payload})
+                        await manager.broadcast_chat(chat_id, {"event": "read_updated", "data": payload}, exclude=websocket)
+                        await manager.broadcast_admin({"event": "support_chat_updated", "data": {"chat_id": chat_id, "read": payload}})
                     elif inbound.event == WSEvent.SYNC:
                         # После reconnect клиент передает последний сохраненный id.
                         # Это закрывает разрыв между commit в БД и потерянным
@@ -154,10 +194,19 @@ async def support_websocket(websocket: WebSocket):
                         messages = list((await db.scalars(select(SupportMessage).where(SupportMessage.chat_id == chat_id, SupportMessage.id > after_id).order_by(SupportMessage.id).limit(100))).all())
                         await manager.send(websocket, {"event": "sync_result", "request_id": inbound.request_id, "data": {"chat_id": chat_id, "messages": [message_response(item, chat.user_id).model_dump(mode="json") for item in messages]}})
                 except ValidationError as exc:
-                    await manager.send(websocket, {"event": "message_error", "request_id": inbound.request_id, "data": {"code": "INVALID_MESSAGE", "message": str(exc)}})
+                    await manager.send(websocket, {"event": "message_error", "request_id": inbound.request_id, "data": {"code": "INVALID_PAYLOAD", "message": str(exc)}})
                 except ValueError as exc:
                     await manager.send(websocket, {"event": "message_error", "request_id": inbound.request_id, "data": {"code": "INVALID_SYNC", "message": str(exc)}})
                 except HTTPException as exc:
-                    await manager.send(websocket, {"event": "message_error", "request_id": inbound.request_id, "data": {"code": str(exc.status_code), "message": str(exc.detail)}})
+                    codes = {
+                        401: "UNAUTHENTICATED",
+                        403: "FORBIDDEN",
+                        404: "CHAT_NOT_FOUND",
+                        409: "CHAT_STATE_CONFLICT",
+                        422: "INVALID_PAYLOAD",
+                        429: "RATE_LIMITED",
+                    }
+                    code = codes.get(exc.status_code, "SUPPORT_ERROR")
+                    await manager.send(websocket, {"event": "message_error", "request_id": inbound.request_id, "data": {"code": code, "message": str(exc.detail)}})
     finally:
         await manager.disconnect(user.id, websocket)

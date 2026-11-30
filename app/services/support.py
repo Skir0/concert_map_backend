@@ -6,13 +6,13 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import and_, desc, or_, select
+from sqlalchemy import and_, desc, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, selectinload
 
 from app.models.rbac import AdminAuditLog, Role, user_roles
-from app.models.support import SupportChat, SupportChatStatus, SupportMessage
+from app.models.support import SupportChat, SupportChatStatus, SupportMessage, SupportChatRead
 from app.models.user import User
 from app.schemas.support import ChatCreate
 from app.services.support_crypto import encrypt_message
@@ -76,8 +76,8 @@ async def get_chat_for_access(
 async def create_or_get_chat(db: AsyncSession, user: User, data: ChatCreate) -> tuple[SupportChat, bool]:
     existing = await db.scalar(
         select(SupportChat)
-        .where(SupportChat.user_id == user.id, SupportChat.status != SupportChatStatus.CLOSED)
-        .order_by(SupportChat.created_at.desc(), SupportChat.id.desc())
+        .where(SupportChat.user_id == user.id)
+        .order_by(desc(func.coalesce(SupportChat.last_message_at, SupportChat.created_at)), desc(SupportChat.id))
     )
     if existing is not None:
         return existing, False
@@ -93,8 +93,8 @@ async def create_or_get_chat(db: AsyncSession, user: User, data: ChatCreate) -> 
         await db.rollback()
         existing = await db.scalar(
             select(SupportChat)
-            .where(SupportChat.user_id == user.id, SupportChat.status != SupportChatStatus.CLOSED)
-            .order_by(SupportChat.created_at.desc(), SupportChat.id.desc())
+            .where(SupportChat.user_id == user.id)
+            .order_by(desc(func.coalesce(SupportChat.last_message_at, SupportChat.created_at)), desc(SupportChat.id))
         )
         if existing is None:
             raise
@@ -103,27 +103,104 @@ async def create_or_get_chat(db: AsyncSession, user: User, data: ChatCreate) -> 
     return chat, True
 
 
+async def get_chat_read_info(db: AsyncSession, chat: SupportChat, reader_id: int) -> tuple[int | None, int]:
+    cursor = await db.scalar(
+        select(SupportChatRead.last_read_message_id).where(
+            SupportChatRead.chat_id == chat.id,
+            SupportChatRead.user_id == reader_id,
+        )
+    )
+    unread = await db.scalar(
+        select(func.count(SupportMessage.id)).where(
+            SupportMessage.chat_id == chat.id,
+            SupportMessage.sender_id != reader_id,
+            SupportMessage.id > (cursor or 0),
+        )
+    )
+    return cursor, int(unread or 0)
+
+
+async def attach_chat_read_info(db: AsyncSession, chat: SupportChat, reader_id: int) -> SupportChat:
+    last_read_message_id, unread_count = await get_chat_read_info(db, chat, reader_id)
+    setattr(chat, "last_read_message_id", last_read_message_id)
+    setattr(chat, "unread_count", unread_count)
+    return chat
+
+
+async def mark_chat_read(
+    db: AsyncSession,
+    user: User,
+    chat_id: int,
+    last_read_message_id: int | None,
+) -> SupportChatRead:
+    chat = await get_chat_for_access(db, chat_id, user, lock=True)
+    latest_id = await db.scalar(
+        select(func.max(SupportMessage.id)).where(SupportMessage.chat_id == chat.id)
+    )
+    target_id = int(latest_id or 0) if last_read_message_id is None else int(last_read_message_id)
+    if target_id < 0:
+        raise HTTPException(status_code=422, detail="Invalid read cursor")
+    if target_id > int(latest_id or 0):
+        raise HTTPException(status_code=422, detail="Read cursor is beyond the latest message")
+    if target_id > 0:
+        belongs = await db.scalar(
+            select(SupportMessage.id).where(
+                SupportMessage.chat_id == chat.id,
+                SupportMessage.id == target_id,
+            ).limit(1)
+        )
+        if belongs is None:
+            raise HTTPException(status_code=422, detail="Read cursor does not belong to this chat")
+
+    read = await db.scalar(
+        select(SupportChatRead).where(
+            SupportChatRead.chat_id == chat.id,
+            SupportChatRead.user_id == user.id,
+        ).with_for_update()
+    )
+    now = datetime.now(timezone.utc)
+    if read is None:
+        read = SupportChatRead(
+            chat_id=chat.id,
+            user_id=user.id,
+            last_read_message_id=target_id,
+            updated_at=now,
+        )
+        db.add(read)
+    else:
+        read.last_read_message_id = max(read.last_read_message_id, target_id)
+        read.updated_at = now
+    await db.commit()
+    await db.refresh(read)
+    return read
+
+
 async def list_user_chats(
     db: AsyncSession, user: User, status_filter: SupportChatStatus | None, limit: int, cursor: str | None
 ) -> tuple[list[SupportChat], str | None]:
     query = select(SupportChat).where(SupportChat.user_id == user.id)
     if status_filter is not None:
         query = query.where(SupportChat.status == status_filter)
+    activity = func.coalesce(SupportChat.last_message_at, SupportChat.created_at)
     decoded = decode_cursor(cursor)
     if decoded:
-        created_at, chat_id = decoded
+        activity_at, chat_id = decoded
         query = query.where(
-            or_(SupportChat.created_at < created_at,
-                and_(SupportChat.created_at == created_at, SupportChat.id < chat_id))
+            or_(activity < activity_at,
+                and_(activity == activity_at, SupportChat.id < chat_id))
         )
-    query = query.order_by(desc(SupportChat.created_at), desc(SupportChat.id)).limit(limit + 1)
+    query = query.order_by(desc(activity), desc(SupportChat.id)).limit(limit + 1)
     rows = list((await db.scalars(query)).all())
-    next_cursor = encode_cursor((rows[limit - 1].created_at, rows[limit - 1].id)) if len(rows) > limit else None
+    next_cursor = None
+    if len(rows) > limit:
+        last = rows[limit - 1]
+        next_cursor = encode_cursor((last.last_message_at or last.created_at, last.id))
     return rows[:limit], next_cursor
 
 
 async def list_admin_chats(
     db: AsyncSession,
+    reader_id: int | None,
     status_filter: SupportChatStatus | None,
     assigned_admin_id: int | None,
     user_query: str | None,
@@ -142,20 +219,24 @@ async def list_admin_chats(
     if user_query:
         pattern = f"%{user_query.strip()}%"
         query = query.where(or_(User.name.ilike(pattern), User.email.ilike(pattern)))
+    activity = func.coalesce(SupportChat.last_message_at, SupportChat.created_at)
     decoded = decode_cursor(cursor)
     if decoded:
-        created_at, chat_id = decoded
+        activity_at, chat_id = decoded
         query = query.where(
-            or_(SupportChat.last_message_at < created_at,
-                and_(SupportChat.last_message_at == created_at, SupportChat.id < chat_id))
+            or_(activity < activity_at,
+                and_(activity == activity_at, SupportChat.id < chat_id))
         )
-    query = query.order_by(desc(SupportChat.last_message_at), desc(SupportChat.id)).limit(limit + 1)
+    query = query.order_by(desc(activity), desc(SupportChat.id)).limit(limit + 1)
     rows = list((await db.scalars(query)).unique().all())
     next_cursor = None
     if len(rows) > limit:
         last = rows[limit - 1]
         next_cursor = encode_cursor((last.last_message_at or last.created_at, last.id))
-    return rows[:limit], next_cursor
+    items = rows[:limit]
+    if reader_id is not None:
+        items = [await attach_chat_read_info(db, item, reader_id) for item in items]
+    return items, next_cursor
 
 
 async def list_messages(
@@ -202,10 +283,17 @@ async def send_message(
     if not body or len(body) > 4000:
         raise HTTPException(status_code=422, detail="Message body must contain 1 to 4000 characters")
     if chat.status == SupportChatStatus.CLOSED:
-        raise HTTPException(status_code=409, detail="Cannot send message to a closed chat")
+        chat.status = (
+            SupportChatStatus.WAITING_ADMIN
+            if chat.user_id == user.id
+            else SupportChatStatus.WAITING_USER
+        )
+        chat.closed_at = None
 
     existing = await get_message_by_client_id(db, chat.id, user.id, client_message_id)
     if existing is not None:
+        await db.commit()
+        await db.refresh(chat)
         return existing, chat, False
 
     now = datetime.now(timezone.utc)

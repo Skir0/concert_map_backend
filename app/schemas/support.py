@@ -62,6 +62,8 @@ class SupportChatResponse(BaseModel):
     closed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    last_read_message_id: int | None = None
+    unread_count: int = 0
 
 
 class SupportUserResponse(BaseModel):
@@ -94,6 +96,7 @@ class WSEvent(StrEnum):
     LEAVE_CHAT = "leave_chat"
     SEND_MESSAGE = "send_message"
     SYNC = "sync"
+    MARK_READ = "mark_read"
 
 
 class WSMessageData(BaseModel):
@@ -107,3 +110,15 @@ class WSInboundEvent(BaseModel):
     event: WSEvent
     request_id: str | None = Field(default=None, max_length=100)
     data: dict
+
+
+class ChatReadUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    last_read_message_id: int | None = Field(default=None, ge=0)
+
+
+class ChatReadResponse(BaseModel):
+    chat_id: int
+    user_id: int
+    last_read_message_id: int
+    updated_at: datetime

@@ -34,6 +34,7 @@ class SupportChat(Base):
         ),
         Index("ix_support_chats_assigned_admin_status", "assigned_admin_id", "status"),
         Index("ix_support_chats_created_at", "created_at", "id"),
+        Index("ix_support_chats_activity", text("COALESCE(last_message_at, created_at)"), "id"),
         Index(
             "uq_support_one_active_chat_per_user",
             "user_id",
@@ -74,6 +75,30 @@ class SupportChat(Base):
     assigned_admin: Mapped[User | None] = relationship(foreign_keys=[assigned_admin_id])
     messages: Mapped[list[SupportMessage]] = relationship(
         back_populates="chat", cascade="all, delete-orphan", order_by="SupportMessage.id"
+    )
+
+
+class SupportChatRead(Base):
+    __tablename__ = "support_chat_reads"
+    __table_args__ = (
+        Index("ix_support_chat_reads_user", "user_id", "updated_at"),
+    )
+
+    chat_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("support_chats.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    last_read_message_id: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
 

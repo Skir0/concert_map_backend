@@ -73,6 +73,7 @@ async def make_admin(sessions, user_id: int = 2) -> None:
 def clear_manager() -> None:
     manager._connections.clear()
     manager._subscriptions.clear()
+    manager._admin_connections.clear()
     manager._message_attempts.clear()
 
 
@@ -94,8 +95,9 @@ async def test_support_chat_is_reused_and_recreated_after_close(registered_datab
     assert closed.json()["status"] == "closed"
 
     second = await client.post("/api/support/chats", json={"subject": "Second"})
-    assert second.status_code == 201
-    assert second.json()["id"] != first["id"]
+    assert second.status_code == 200
+    assert second.json()["id"] == first["id"]
+    assert second.json()["status"] == "closed"
 
 
 @pytest.mark.asyncio
@@ -245,3 +247,59 @@ async def _chat(chat: SupportChat) -> SupportChat:
 
 async def _sent(message: SupportMessage, chat: SupportChat):
     return message, chat, True
+
+
+class _SendSession:
+    def __init__(self):
+        self.committed = False
+
+    async def commit(self):
+        self.committed = True
+
+    async def refresh(self, *_):
+        return None
+
+    def add(self, *_):
+        return None
+
+
+@pytest.mark.asyncio
+async def test_closed_chat_reopens_for_user_and_admin(monkeypatch):
+    from app.services import support as support_service
+
+    user_chat = SupportChat(
+        id=101,
+        user_id=1,
+        status=SupportChatStatus.CLOSED,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+    )
+    admin_chat = SupportChat(
+        id=102,
+        user_id=1,
+        status=SupportChatStatus.CLOSED,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+    )
+
+    async def fake_access(db, chat_id, user, lock=False):
+        return user_chat if chat_id == 101 else admin_chat
+
+    async def fake_existing(db, chat_id, sender_id, client_message_id):
+        return None
+
+    monkeypatch.setattr(support_service, "get_chat_for_access", fake_access)
+    monkeypatch.setattr(support_service, "get_message_by_client_id", fake_existing)
+    monkeypatch.setattr(support_service, "encrypt_message", lambda *_: (b"ciphertext", 1))
+
+    db = _SendSession()
+    await support_service.send_message(db, _fake_user(1), 101, uuid4(), "hello")
+    assert db.committed
+    assert user_chat.status == SupportChatStatus.WAITING_ADMIN
+    assert user_chat.closed_at is None
+
+    db = _SendSession()
+    await support_service.send_message(db, _fake_user(2), 102, uuid4(), "hello")
+    assert db.committed
+    assert admin_chat.status == SupportChatStatus.WAITING_USER
+    assert admin_chat.closed_at is None

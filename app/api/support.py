@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user, require_role
@@ -9,12 +9,12 @@ from app.models.support import SupportChatStatus, SupportMessage
 from app.models.user import User
 from app.schemas.support import (
     AdminChatPage, AdminChatResponse, ChatAssigneeUpdate, ChatClose, ChatCreate,
-    ChatPage, ChatStatusUpdate, MessagePage, SupportChatResponse, SupportMessageResponse,
+    ChatPage, ChatReadResponse, ChatReadUpdate, ChatStatusUpdate, MessagePage, SupportChatResponse, SupportMessageResponse,
     SupportUserResponse,
 )
 from app.services.support import (
-    assign_admin, change_status, create_or_get_chat, get_chat_for_access,
-    list_admin_chats, list_messages, list_user_chats, send_message,
+    assign_admin, attach_chat_read_info, change_status, create_or_get_chat, get_chat_for_access,
+    list_admin_chats, list_messages, list_user_chats, mark_chat_read, send_message,
 )
 from app.services.support_crypto import decrypt_message
 
@@ -68,7 +68,7 @@ async def create_chat(
     chat, created = await create_or_get_chat(db, user, data)
     if created:
         response.status_code = status.HTTP_201_CREATED
-    return chat
+    return await attach_chat_read_info(db, chat, user.id)
 
 
 @router.get("/chats", response_model=ChatPage)
@@ -80,6 +80,7 @@ async def get_user_chats(
     db: AsyncSession = Depends(get_db),
 ):
     items, next_cursor = await list_user_chats(db, user, status_filter, limit, cursor)
+    items = [await attach_chat_read_info(db, item, user.id) for item in items]
     return {"items": items, "next_cursor": next_cursor}
 
 
@@ -89,7 +90,8 @@ async def get_chat(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await get_chat_for_access(db, chat_id, user)
+    chat = await get_chat_for_access(db, chat_id, user)
+    return await attach_chat_read_info(db, chat, user.id)
 
 
 @router.get("/chats/{chat_id}/messages", response_model=MessagePage)
@@ -118,7 +120,62 @@ async def close_chat(
     chat = await get_chat_for_access(db, chat_id, user)
     if chat.user_id != user.id:
         raise HTTPException(status_code=403, detail="Only the chat owner can close the chat")
-    return await change_status(db, user, chat_id, SupportChatStatus.CLOSED)
+    changed = await change_status(db, user, chat_id, SupportChatStatus.CLOSED)
+    changed = await attach_chat_read_info(db, changed, user.id)
+    from app.api.support_ws import manager
+    await manager.broadcast_chat(chat_id, {"event": "chat_status_updated", "data": {"chat_id": chat_id, "status": changed.status.value}})
+    await manager.broadcast_admin({"event": "support_chat_updated", "data": {"chat_id": chat_id, "status": changed.status.value}})
+    return changed
+
+
+@router.post("/chats/{chat_id}/read", response_model=ChatReadResponse)
+async def mark_support_chat_read(
+    chat_id: int,
+    data: ChatReadUpdate | None = Body(default=None),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    read = await mark_chat_read(db, user, chat_id, data.last_read_message_id if data is not None else None)
+    from app.api.support_ws import manager
+    payload = {
+        "chat_id": read.chat_id,
+        "user_id": read.user_id,
+        "last_read_message_id": read.last_read_message_id,
+        "updated_at": read.updated_at.isoformat(),
+    }
+    await manager.broadcast_chat(chat_id, {"event": "read_updated", "data": payload})
+    await manager.broadcast_admin({"event": "support_chat_updated", "data": {"chat_id": chat_id, "read": payload}})
+    return ChatReadResponse(
+        chat_id=read.chat_id,
+        user_id=read.user_id,
+        last_read_message_id=read.last_read_message_id,
+        updated_at=read.updated_at,
+    )
+
+
+@admin_router.post("/chats/{chat_id}/read", response_model=ChatReadResponse)
+async def mark_admin_support_chat_read(
+    chat_id: int,
+    data: ChatReadUpdate | None = Body(default=None),
+    admin: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    read = await mark_chat_read(db, admin, chat_id, data.last_read_message_id if data is not None else None)
+    from app.api.support_ws import manager
+    payload = {
+        "chat_id": read.chat_id,
+        "user_id": read.user_id,
+        "last_read_message_id": read.last_read_message_id,
+        "updated_at": read.updated_at.isoformat(),
+    }
+    await manager.broadcast_chat(chat_id, {"event": "read_updated", "data": payload})
+    await manager.broadcast_admin({"event": "support_chat_updated", "data": {"chat_id": chat_id, "read": payload}})
+    return ChatReadResponse(
+        chat_id=read.chat_id,
+        user_id=read.user_id,
+        last_read_message_id=read.last_read_message_id,
+        updated_at=read.updated_at,
+    )
 
 
 @admin_router.get("/chats", response_model=AdminChatPage)
@@ -128,16 +185,17 @@ async def get_admin_chats(
     user_query: str | None = Query(default=None, alias="user_query", max_length=200),
     limit: int = Query(default=20, ge=1, le=100),
     cursor: str | None = None,
+    admin: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     items, next_cursor = await list_admin_chats(
-        db, status_filter, assigned_admin_id, user_query, limit, cursor
+        db, admin.id, status_filter, assigned_admin_id, user_query, limit, cursor
     )
     return {"items": [admin_chat_response(item) for item in items], "next_cursor": next_cursor}
 
 
 @admin_router.get("/chats/{chat_id}", response_model=AdminChatResponse)
-async def get_admin_chat(chat_id: int, db: AsyncSession = Depends(get_db)):
+async def get_admin_chat(chat_id: int, admin: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     from sqlalchemy import select
     from sqlalchemy.orm import selectinload
     from app.models.support import SupportChat
@@ -149,6 +207,7 @@ async def get_admin_chat(chat_id: int, db: AsyncSession = Depends(get_db)):
     )
     if chat is None:
         raise HTTPException(status_code=404, detail="Support chat not found")
+    await attach_chat_read_info(db, chat, admin.id)
     return admin_chat_response(chat)
 
 
@@ -177,7 +236,23 @@ async def update_chat_status(
     admin: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await change_status(db, admin, chat_id, data.status)
+    changed = await change_status(db, admin, chat_id, data.status)
+    changed = await attach_chat_read_info(db, changed, admin.id)
+    from app.api.support_ws import manager
+    chat_payload = {
+        "id": changed.id,
+        "user_id": changed.user_id,
+        "assigned_admin_id": changed.assigned_admin_id,
+        "status": changed.status.value,
+        "subject": changed.subject,
+        "last_message_at": changed.last_message_at.isoformat() if changed.last_message_at else None,
+        "closed_at": changed.closed_at.isoformat() if changed.closed_at else None,
+        "created_at": changed.created_at.isoformat(),
+        "updated_at": changed.updated_at.isoformat(),
+    }
+    await manager.broadcast_chat(chat_id, {"event": "chat_status_updated", "data": {"chat": chat_payload}})
+    await manager.broadcast_admin({"event": "support_chat_updated", "data": {"chat": chat_payload}})
+    return changed
 
 
 @admin_router.patch("/chats/{chat_id}/assignee", response_model=SupportChatResponse)
@@ -187,4 +262,20 @@ async def update_chat_assignee(
     admin: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await assign_admin(db, admin, chat_id, data.admin_id)
+    changed = await assign_admin(db, admin, chat_id, data.admin_id)
+    changed = await attach_chat_read_info(db, changed, admin.id)
+    from app.api.support_ws import manager
+    chat_payload = {
+        "id": changed.id,
+        "user_id": changed.user_id,
+        "assigned_admin_id": changed.assigned_admin_id,
+        "status": changed.status.value,
+        "subject": changed.subject,
+        "last_message_at": changed.last_message_at.isoformat() if changed.last_message_at else None,
+        "closed_at": changed.closed_at.isoformat() if changed.closed_at else None,
+        "created_at": changed.created_at.isoformat(),
+        "updated_at": changed.updated_at.isoformat(),
+    }
+    await manager.broadcast_chat(chat_id, {"event": "chat_updated", "data": {"chat": chat_payload}})
+    await manager.broadcast_admin({"event": "support_chat_updated", "data": {"chat": chat_payload}})
+    return changed
