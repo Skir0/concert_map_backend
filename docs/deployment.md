@@ -5,38 +5,43 @@
 | Файл | Назначение |
 | ---- | ---------- |
 | `Dockerfile` | Образ backend: Python 3.14, зависимости, миграции, Uvicorn |
-| `deploy/docker-compose.yml` | PostgreSQL 16 и backend |
+| `deploy/docker-compose.yml` | PostgreSQL 16, backend и frontend |
 | `deploy/.env.example` | Шаблон переменных окружения для Compose |
 | `.dockerignore` | Исключает `.env`, тесты, документацию и `deploy/` из контекста сборки |
+| [`concert_map_frontend/Dockerfile`](https://github.com/chupachupsy/concert_map_frontend/blob/main/Dockerfile) | Production-образ frontend на Nginx |
 
-Клиентское приложение в этот Compose не входит: оно ведётся в отдельном
-репозитории и обращается к API по контракту `api/openapi.yaml`.
+Compose собирает frontend из соседнего репозитория `concert_map_frontend`.
+Перед запуском backend и frontend должны быть клонированы в общий каталог на
+одном уровне.
 
 ## Требования
 
 - Docker Engine 24+ с Docker Compose v2;
-- свободный порт `8000` (backend) и `5432` (PostgreSQL) или другие значения
-  `BACKEND_PORT`/`POSTGRES_PORT`;
+- свободные порты `8000` (backend), `8080` (frontend) и `5432` (PostgreSQL) или
+  другие значения `BACKEND_PORT`/`FRONTEND_PORT`/`POSTGRES_PORT`;
 - доступ к Timepad API и токен в `TIMEPAD_TOKEN`; базовый URL интеграции —
   `https://api.timepad.ru/v1`.
 
 ## Быстрый старт
 
 ```bash
+mkdir concertmap
+cd concertmap
+git clone https://github.com/chupachupsy/concert_map_backend.git
+git clone https://github.com/chupachupsy/concert_map_frontend.git
+cd concert_map_backend
 cd deploy
 cp .env.example .env
-# отредактируйте .env: пароль PostgreSQL, JWT_SECRET_KEY, MAIL_*, ADMIN_EMAIL
-docker compose up --build
+# задайте POSTGRES_PASSWORD, JWT_SECRET_KEY, SUPPORT_MESSAGE_ENCRYPTION_KEY
+# и VITE_YANDEX_MAPS_API_KEY
+docker compose up --build -d
 ```
 
-Проверка:
-
-```bash
-curl http://localhost:8000/api/health
-# {"status":"ok"}
-```
-
-Swagger UI — <http://localhost:8000/docs>, ReDoc — <http://localhost:8000/redoc>.
+Сервисы: frontend — <http://localhost:8080>, backend health —
+<http://localhost:8000/api/health>, Swagger UI — <http://localhost:8000/docs>.
+PostgreSQL доступен на `localhost:${POSTGRES_PORT:-5432}`.
+Для HTTP оставьте `AUTH_COOKIE_SECURE=false`. API base URL для браузера задаётся
+переменной `VITE_API_BASE_URL` и обычно равен `http://localhost:8000`.
 
 Остановка:
 
@@ -44,7 +49,9 @@ Swagger UI — <http://localhost:8000/docs>, ReDoc — <http://localhost:8000/re
 docker compose down
 ```
 
-Удаление базы вместе с томом (все данные будут потеряны):
+`docker compose down` сохраняет named volume `postgres_data`, поэтому база
+переживает остановку и пересоздание контейнера. Удаление базы вместе с томом
+(все данные будут потеряны):
 
 ```bash
 docker compose down -v
@@ -54,11 +61,17 @@ docker compose down -v
 
 | Сервис | Образ | Порт | Данные |
 | ------ | ----- | ---- | ------ |
-| `postgres` | `postgres:16` | `POSTGRES_PORT:5432` | том `postgres_data` |
+| `postgres` | [`postgres:16`](https://github.com/docker-library/postgres/blob/master/16/bookworm/Dockerfile) | `POSTGRES_PORT:5432` | том `postgres_data` |
 | `backend` | сборка из `Dockerfile` | `BACKEND_PORT:8000` | без тома |
+| `frontend` | сборка из `concert_map_frontend/Dockerfile` | `FRONTEND_PORT:80` | без тома |
 
 Backend стартует только после healthcheck PostgreSQL. При старте выполняется
 `alembic upgrade head`, затем запускается Uvicorn на `0.0.0.0:8000`.
+Telegram-бот в эти три контейнера не входит. Чтобы оставить его запущенным на
+хосте, задайте backend `TELEGRAM_GROUP_SERVICE_URL=http://host.docker.internal:8100`,
+в боте слушайте `0.0.0.0:8100`, используйте одинаковый
+`TELEGRAM_GROUP_SERVICE_TOKEN` и подключайте бот к БД через
+`localhost:${POSTGRES_PORT:-5432}`.
 
 После применения миграций на чистой базе автоматически добавляются демо-данные
 для разработки: три пользователя, два события, две группы, заявки, связь
@@ -95,15 +108,21 @@ curl -X POST http://localhost:8000/api/event-admin/events/1/news \
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | да | База и учётная запись PostgreSQL |
 | `POSTGRES_PORT` | нет | Порт PostgreSQL на хосте, по умолчанию `5432` |
 | `BACKEND_PORT` | нет | Порт backend на хосте, по умолчанию `8000` |
+| `FRONTEND_PORT` | нет | Порт frontend на хосте, по умолчанию `8080` |
+| `VITE_API_BASE_URL` | нет | URL API, доступный браузеру; по умолчанию `http://localhost:8000` |
+| `VITE_YANDEX_MAPS_API_KEY` | для карт | Публичный ключ JavaScript API Яндекс.Карт |
+| `VITE_GOOGLE_CLIENT_ID` | нет | Публичный client ID Google OAuth |
+| `VITE_LOG_LEVEL` | нет | Уровень логов frontend при сборке, по умолчанию `info` |
 | `DATABASE_URL` | да | asyncpg-подключение приложения |
 | `ALEMBIC_DATABASE_URL` | да | psycopg2-подключение Alembic |
 | `JWT_SECRET_KEY` | да | Секрет подписи JWT, не короче 32 символов |
+| `SUPPORT_MESSAGE_ENCRYPTION_KEY` | рекомендуется | URL-safe base64 от случайных 32 байт; используйте отдельный ключ и храните резервную копию |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | нет | Срок жизни токена, по умолчанию `60` |
 | `AUTH_COOKIE_SECURE` | нет | `true` — cookie только по HTTPS; для локального HTTP — `false` |
 | `BASE_URL` | нет | Базовый адрес для ссылок в письмах, по умолчанию `http://localhost:8000` |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | для писем | Учётная запись SMTP (Gmail, SSL `smtp.gmail.com:465`) |
 | `ADMIN_EMAIL` | нет | Email существующего пользователя, которому при старте выдаётся роль `admin` |
-| `TELEGRAM_GROUP_SERVICE_URL`, `TELEGRAM_GROUP_SERVICE_TOKEN` | для групп | Сервис создания Telegram-групп; без него создание группы возвращает `503` |
+| `TELEGRAM_GROUP_SERVICE_URL`, `TELEGRAM_GROUP_SERVICE_TOKEN` | для групп | Сервис создания Telegram-групп; в Docker Compose бот доступен через `host.docker.internal:8100` |
 | `TIMEPAD_TOKEN` | рекомендуется | Bearer-токен API Timepad; хранить только в окружении |
 | `TIMEPAD_REQUEST_INTERVAL_SECONDS` | нет | Пауза между страницами, по умолчанию 1.1 с; нужна для соблюдения лимитов API |
 | `LOG_LEVEL` | нет | Уровень логирования, по умолчанию `INFO` |
@@ -117,19 +136,21 @@ Compose с `AUTH_COOKIE_SECURE=true` по HTTP: браузер не отправ
 ## Локальный запуск без backend-контейнера
 
 ```bash
-# 1. Только PostgreSQL
-docker compose --env-file .env -f deploy/docker-compose.yml up -d postgres
+# Подготовьте оба env-файла:
+cp deploy/.env.example deploy/.env
+cp deploy/.env.example .env
+# В корневом .env замените host postgres на localhost в URL подключения
+# И задайте TELEGRAM_GROUP_SERVICE_URL=http://localhost:8100 для backend на хосте
 
-# 2. Зависимости
+# Только PostgreSQL из Compose:
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d postgres
+
+# Зависимости и запуск backend на хосте:
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# 3. В корневом .env замените host postgres на localhost
-#    DATABASE_URL=postgresql+asyncpg://postgres:change-me@localhost:5432/concerts
-#    ALEMBIC_DATABASE_URL=postgresql+psycopg2://postgres:change-me@localhost:5432/concerts
-
-# 4. Миграции и запуск
+# Миграции и запуск:
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```

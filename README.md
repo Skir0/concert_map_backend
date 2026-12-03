@@ -9,28 +9,36 @@ Docker Compose. Обоснование — в [ADR-0001](docs/adr/ADR-0001-techn
 
 ## Быстрый старт
 
-Нужен только Docker (Docker Desktop, OrbStack или Docker Engine с Compose v2).
-Docker должен быть запущен.
+Для production-запуска нужен Docker (Docker Desktop, OrbStack или Docker Engine
+с Compose v2). Backend и frontend репозитории должны лежать рядом, так как
+Compose собирает оба образа.
 
 ```bash
-git clone https://github.com/Skir0/concert_map_backend.git
+mkdir concertmap
+cd concertmap
+git clone https://github.com/chupachupsy/concert_map_backend.git
+git clone https://github.com/chupachupsy/concert_map_frontend.git
 cd concert_map_backend/deploy
 cp .env.example .env
-docker compose up --build
+# задайте POSTGRES_PASSWORD, JWT_SECRET_KEY и SUPPORT_MESSAGE_ENCRYPTION_KEY в .env
+docker compose up --build -d
 ```
 
-Перед первым запуском задайте в `deploy/.env` свои `POSTGRES_PASSWORD` и
-`JWT_SECRET_KEY`. Для локального HTTP оставьте `AUTH_COOKIE_SECURE=false`, иначе
-браузер не сохранит cookie входа.
+Для карт задайте `VITE_YANDEX_MAPS_API_KEY`. Для локального HTTP оставьте
+`AUTH_COOKIE_SECURE=false`, иначе браузер не сохранит cookie входа. PostgreSQL
+хранит данные в именованном томе `postgres_data`; обычные перезапуски контейнера
+и `docker compose down` данные не удаляют.
 
 **Проверка:**
 
+- frontend — <http://localhost:8080>;
 - Swagger UI — <http://localhost:8000/docs>;
 - состояние сервера — `curl http://localhost:8000/api/health` → `{"status":"ok"}`;
 - корневой ответ — `curl http://localhost:8000/` → `{"service":"ConcertMap API","status":"running"}`.
 
-Остановить: `Ctrl+C`, затем `docker compose down`. Подробная инструкция,
-переменные окружения и типичные проблемы — [`docs/deployment.md`](docs/deployment.md).
+Остановить: `docker compose down`. Не используйте `docker compose down -v`, если
+нужно сохранить базу. Подробная инструкция, переменные окружения и типичные
+проблемы — [`docs/deployment.md`](docs/deployment.md).
 
 ## Что реализовано
 
@@ -81,7 +89,7 @@ docker compose up --build
 | --- | --- |
 | `api/` | Контракт API [`openapi.yaml`](api/openapi.yaml) — договор между сервером и клиентом |
 | `app/` | Исходный код: `api/`, `services/`, `models/`, `schemas/`, `core/`, `db/` |
-| `deploy/` | `docker-compose.yml`, образец переменных окружения и сборка образа |
+| `deploy/` | `docker-compose.yml`, образец переменных окружения и запуск полного стека |
 | `docs/` | Документация проекта — [оглавление](docs/README.md) |
 | `migrations/` | Миграции Alembic — источник истины для схемы БД |
 | `sql/create_tables` | Ручной справочный скрипт схемы; не заменяет миграции |
@@ -95,11 +103,14 @@ pip install -r requirements.txt
 cp deploy/.env.example .env
 ```
 
-В `.env` замените `postgres` на `localhost` в `DATABASE_URL` и
-`ALEMBIC_DATABASE_URL`, затем:
+В корневом `.env` замените `postgres` на `localhost` в `DATABASE_URL` и
+`ALEMBIC_DATABASE_URL`, а `TELEGRAM_GROUP_SERVICE_URL` задайте как
+`http://localhost:8100`, если бот запущен на этой же машине. Для Compose
+скопируйте env-файл также в `deploy/.env`, затем:
 
 ```bash
-docker compose --env-file .env -f deploy/docker-compose.yml up -d postgres
+cp deploy/.env.example deploy/.env
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d postgres
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
@@ -126,6 +137,14 @@ python -m pytest -q
   [операционный переход](docs/timepad-transition.md)
 - [Схема БД](docs/uml/schema.svg) и [описание БД](docs/database.md)
 - [Развёртывание](docs/deployment.md)
+
+### Docker-образы
+
+- [Backend Dockerfile](Dockerfile)
+- [Frontend Dockerfile](https://github.com/chupachupsy/concert_map_frontend/blob/main/Dockerfile)
+  (frontend нужно клонировать рядом с backend)
+- База использует официальный образ [`postgres:16`](https://github.com/docker-library/postgres/blob/master/16/bookworm/Dockerfile);
+  отдельный Dockerfile проекта не нужен, данные хранятся в Docker volume.
 
 ### Чат поддержки
 
