@@ -89,3 +89,4 @@ class UserResponse(BaseModel):
     city: str | None
     email: str | None
     virify: bool
+    avatar_url: str | None = None

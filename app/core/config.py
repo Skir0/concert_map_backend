@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=60, gt=0)
     auth_cookie_secure: bool = True
     base_url: str = "http://localhost:8000"
+    avatar_storage_dir: str = "data/avatars"
+    avatar_base_url: str | None = None
     mail_username: str = ""
     mail_password: SecretStr = SecretStr("")
     admin_email: str | None = None

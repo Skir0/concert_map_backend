@@ -22,3 +22,6 @@ pytest
 pytest-asyncio
 httpx
 aiosqlite
+
+Pillow>=11.1
+python-multipart>=0.0.20

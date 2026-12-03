@@ -20,6 +20,7 @@ from app.api.db_events import router as db_events_router
 from app.api.timepad_events import router as timepad_events_router
 from app.api.sync import router as sync_router
 from app.api.auth import router as auth_router
+from app.api.avatars import router as avatars_router
 from app.api.account_changes import router as account_changes_router
 from app.api.groups import router as groups_router
 from app.api.users import router as users_router
@@ -168,6 +169,7 @@ app.include_router(timepad_events_router)
 app.include_router(db_events_router)
 app.include_router(sync_router)
 app.include_router(auth_router)
+app.include_router(avatars_router)
 app.include_router(account_changes_router)
 app.include_router(groups_router)
 app.include_router(users_router)

@@ -13,7 +13,9 @@ import sqlalchemy as sa
 revision: str = "b1c2d3e4f5a6"
 down_revision: Union[str, Sequence[str], None] = "401e5325399b"
 branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+# The news table is created on a separate branch. Keep the existing ancestry
+# for databases that already applied this revision, but order fresh upgrades.
+depends_on: Union[str, Sequence[str], None] = "2b3c4d5e6f7a"
 
 
 def upgrade() -> None:

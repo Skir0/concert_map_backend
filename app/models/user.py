@@ -22,6 +22,8 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
+    avatar_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     age: Mapped[int | None] = mapped_column(Integer, nullable=True)
     city: Mapped[str | None] = mapped_column(Text, nullable=True)
     email: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -57,3 +59,12 @@ class User(Base):
         secondary="event_admin_events",
         back_populates="event_admins",
     )
+
+    @property
+    def avatar_url(self) -> str | None:
+        from app.core.config import settings
+
+        if not self.avatar_key:
+            return None
+        base = settings.avatar_base_url or f"{settings.base_url.rstrip('/')}/media/avatars"
+        return f"{base.rstrip('/')}/{self.avatar_key}"
