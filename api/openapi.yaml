@@ -2399,6 +2399,143 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/search:
+    get:
+      tags:
+      - Search
+      summary: Search
+      description: Полнотекстовый поиск по событиям и новостям с фильтрами и сортировкой.
+      operationId: search_api_search_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 500
+          - type: 'null'
+          title: Q
+      - name: type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - event
+            - news
+            type: string
+          - type: 'null'
+          title: Type
+      - name: city
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 64
+          - type: 'null'
+          title: City
+      - name: date_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Date From
+      - name: date_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Date To
+      - name: artist
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+          title: Artist
+      - name: place
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+          title: Place
+      - name: author_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0
+          - type: 'null'
+          title: Author Id
+      - name: sort
+        in: query
+        required: false
+        schema:
+          enum:
+          - relevance
+          - date
+          - title
+          type: string
+          default: relevance
+          title: Sort
+      - name: order
+        in: query
+        required: false
+        schema:
+          enum:
+          - asc
+          - desc
+          type: string
+          default: desc
+          title: Order
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     AdminApplicationUpdate:
@@ -3788,6 +3925,96 @@ components:
       - msg
       - type
       title: ValidationError
+    SearchItem:
+      properties:
+        type:
+          type: string
+          enum:
+          - event
+          - news
+          title: Type
+        id:
+          type: integer
+          title: Id
+        title:
+          type: string
+          title: Title
+        date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Date
+        event_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Event Id
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        artist_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Artist Name
+        place_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Place Name
+        author_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Author Id
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+        relevance:
+          type: number
+          title: Relevance
+      type: object
+      required:
+      - type
+      - id
+      - title
+      - date
+      - event_id
+      - city
+      - artist_name
+      - place_name
+      - author_id
+      - url
+      - relevance
+      title: SearchItem
+    SearchResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SearchItem'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        limit:
+          type: integer
+          title: Limit
+        offset:
+          type: integer
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: SearchResponse
   securitySchemes:
     APIKeyCookie:
       type: apiKey

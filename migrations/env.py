@@ -40,6 +40,16 @@ config.set_main_option(
 target_metadata = Base.metadata
 
 
+def include_object(obj, name, type_, reflected, compare_to):
+    # PostgreSQL search internals are migration-owned, not ORM attributes.
+    if reflected and compare_to is None:
+        if type_ == "column" and name == "search_vector" and obj.table.name in {"events", "news"}:
+            return False
+        if type_ == "index" and name in {"ix_events_search_vector", "ix_news_search_vector"}:
+            return False
+    return True
+
+
 def run_migrations_offline() -> None:
     """Run migrations in offline mode."""
 
@@ -48,6 +58,7 @@ def run_migrations_offline() -> None:
     context.configure(
         url=url,
         target_metadata=target_metadata,
+        include_object=include_object,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -71,6 +82,7 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
+            include_object=include_object,
         )
 
         with context.begin_transaction():
