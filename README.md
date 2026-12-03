@@ -116,6 +116,8 @@ python -m pytest -q
 
 ## Документация
 
+- [Аватары пользователей: API и хранение](docs/avatars.md)
+
 - [Оглавление документации](docs/README.md)
 - [Правила работы с репозиторием](CONTRIBUTING.md): ветки, коммиты, pull request, ревью
 - [Контракт API](api/openapi.yaml) и Swagger UI на `/docs`

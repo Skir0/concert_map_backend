@@ -9,3 +9,5 @@ log/*.txt
 *.so
 venv/
 .DS_Store
+
+data/avatars/

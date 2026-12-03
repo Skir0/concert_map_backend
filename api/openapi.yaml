@@ -2336,6 +2336,69 @@ paths:
           content:
             application/json:
               schema: {}
+  /api/users/me/avatar:
+    put:
+      tags:
+      - Users
+      summary: Upload Avatar
+      operationId: upload_avatar_api_users_me_avatar_put
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: x-requested-with
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Requested-With
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+    delete:
+      tags:
+      - Users
+      summary: Delete Avatar
+      operationId: delete_avatar_api_users_me_avatar_delete
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: x-requested-with
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Requested-With
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     AdminApplicationUpdate:
@@ -3685,6 +3748,11 @@ components:
         virify:
           type: boolean
           title: Virify
+        avatar_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Avatar Url
       type: object
       required:
       - id
