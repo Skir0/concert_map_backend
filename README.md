@@ -64,10 +64,11 @@ docker compose up --build
 `POST /api/users/me/event-submissions`. Место можно выбрать из результатов
 поиска `GET /api/geocoding/search?query=...` или указать координаты вручную.
 `latitude` и `longitude` передаются только парой; если координат нет, backend
-пытается определить их по площадке, адресу и городу. Поиск по умолчанию
-использует Nominatim OpenStreetMap; URL, таймаут и email для провайдера
-настраиваются через `GEOCODING_URL`, `GEOCODING_TIMEOUT_SECONDS` и
-`GEOCODING_EMAIL`.
+пытается определить их по площадке, адресу и городу. Backend выделяет улицу и
+номер дома из адресной строки и использует ArcGIS World Geocoding API; в БД
+принимаются только результаты уровня дома с достаточным score. URL и таймаут
+провайдера настраиваются через `GEOCODING_URL` и
+`GEOCODING_TIMEOUT_SECONDS`.
 
 Заявки ожидают модерации в статусе `pending`. Сайт-администратор управляет ими
 через `/api/admin/event-submissions`; Telegram-администраторы могут использовать
