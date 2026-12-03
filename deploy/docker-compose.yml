@@ -30,9 +30,12 @@ services:
       ALEMBIC_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - avatar_data:/app/data/avatars
     depends_on:
       postgres:
         condition: service_healthy
 
 volumes:
   postgres_data:
+  avatar_data:
