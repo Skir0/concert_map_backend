@@ -122,3 +122,15 @@ TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/concerts
 
 Без `TEST_DATABASE_URL` эти тесты пропускаются. Тесты модерации используют
 SQLite (`aiosqlite`) и не требуют PostgreSQL.
+
+### Полнотекстовые индексы
+
+Миграция `91f2a3b4c5d6` добавляет в `events` и `news` столбцы
+`search_vector` типа `tsvector`, вычисляемые PostgreSQL (`GENERATED ALWAYS AS … STORED`),
+и индексы GIN `ix_events_search_vector`, `ix_news_search_vector`.
+Вектор события включает title, artist_name, place_name, city; вектор новости — title.
+Используется конфигурация `russian`. Существующие строки заполняются при миграции,
+последующие вставки и изменения автоматически обновляют векторы и индексы.
+Эти служебные столбцы управляются миграцией, не загружаются ORM-моделями и не
+передаются в DTO. Автогенерация Alembic исключает их из кандидатов на удаление.
+Откат миграции удаляет только поисковые индексы и столбцы, сохраняя исходные данные.

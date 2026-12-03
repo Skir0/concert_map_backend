@@ -25,6 +25,7 @@ from app.api.account_changes import router as account_changes_router
 from app.api.groups import router as groups_router
 from app.api.users import router as users_router
 from app.api.news import router as news_router
+from app.api.search import router as search_router
 from app.api.admin import router as admin_router
 from app.api.events import router as events_router
 from app.api.event_admin import router as event_admin_router
@@ -174,6 +175,7 @@ app.include_router(account_changes_router)
 app.include_router(groups_router)
 app.include_router(users_router)
 app.include_router(news_router)
+app.include_router(search_router)
 app.include_router(admin_router)
 app.include_router(events_router)
 app.include_router(event_admin_router)
