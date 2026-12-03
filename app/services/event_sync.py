@@ -3,12 +3,14 @@ import re
 from datetime import datetime
 from typing import Any
 
+import httpx
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
 from app.core.logging import TRACE
+from app.services.geocoding import GeocodingService, extract_street_address
 from app.schemas.timepad_event import (
     TimepadEventPayload,
     parse_timepad_event,
@@ -34,8 +36,10 @@ class EventSyncService:
     def __init__(
         self,
         session: AsyncSession,
+        geocoding_service: GeocodingService | None = None,
     ):
         self.session = session
+        self.geocoding_service = geocoding_service or GeocodingService()
 
     async def sync_events(
         self,
@@ -50,6 +54,7 @@ class EventSyncService:
             starts_from,
             starts_to,
         )
+        await self._geocode_missing_coordinates(parsed_events, city)
         existing_events = await self._load_existing(parsed_events)
         counters = self._apply_events(parsed_events, existing_events, city)
 
@@ -66,6 +71,93 @@ class EventSyncService:
             "skipped": skipped_count,
             **counters,
         }
+
+    async def _geocode_missing_coordinates(
+        self,
+        events: list[TimepadEventPayload],
+        city: str | None,
+    ) -> None:
+        """Заполняет координаты по адресу, не меняя сам адрес при неудаче."""
+        coordinates_by_query: dict[str, tuple[float, float] | None] = {}
+        for event in events:
+            location = event.location
+            if location is None or location.coordinates is not None:
+                continue
+
+            address = (location.address or "").strip()
+            if not address:
+                continue
+
+            query = self._geocoding_query(location.city, address, city)
+            if query is None:
+                logger.info(
+                    "Skipping geocoding for event %s: street and house "
+                    "were not found in address %r",
+                    event.id,
+                    address,
+                )
+                continue
+            if query not in coordinates_by_query:
+                try:
+                    results = await self.geocoding_service.search(query, limit=1)
+                except httpx.HTTPStatusError as exc:
+                    body = exc.response.text[:300].replace("\n", " ").strip()
+                    logger.warning(
+                        "Could not geocode Timepad event address %r: "
+                        "provider=%s status=%s response=%r",
+                        query,
+                        getattr(self.geocoding_service, "provider_name", "unknown"),
+                        exc.response.status_code,
+                        body,
+                    )
+                    coordinates_by_query[query] = None
+                except httpx.RequestError as exc:
+                    logger.warning(
+                        "Could not geocode Timepad event address %r: "
+                        "provider=%s request_error=%s",
+                        query,
+                        getattr(self.geocoding_service, "provider_name", "unknown"),
+                        type(exc).__name__,
+                    )
+                    coordinates_by_query[query] = None
+                except ValueError as exc:
+                    logger.warning(
+                        "Could not geocode Timepad event address %r: %s",
+                        query,
+                        type(exc).__name__,
+                    )
+                    coordinates_by_query[query] = None
+                else:
+                    coordinates_by_query[query] = self._first_coordinates(results)
+
+            coordinates = coordinates_by_query[query]
+            if coordinates is not None:
+                location.coordinates = coordinates
+
+    @staticmethod
+    def _geocoding_query(
+        location_city: str | None,
+        address: str,
+        sync_city: str | None,
+    ) -> str | None:
+        city = normalize_city(location_city) or normalize_city(sync_city)
+        street_address = extract_street_address(address)
+        if street_address is None:
+            return None
+        return f"{city}, {street_address}" if city else street_address
+
+    @staticmethod
+    def _first_coordinates(results: list[dict[str, Any]]) -> tuple[float, float] | None:
+        if not results:
+            return None
+        try:
+            latitude = float(results[0]["latitude"])
+            longitude = float(results[0]["longitude"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            return None
+        return latitude, longitude
 
     @staticmethod
     def _parse_events(
