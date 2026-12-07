@@ -10,24 +10,27 @@ Docker Compose. Обоснование — в [ADR-0001](docs/adr/ADR-0001-techn
 ## Быстрый старт
 
 Для production-запуска нужен Docker (Docker Desktop, OrbStack или Docker Engine
-с Compose v2). Backend и frontend репозитории должны лежать рядом, так как
-Compose собирает оба образа.
+с Compose v2). Репозитории backend, frontend и Telegram-бота должны лежать рядом,
+так как Compose собирает их образы.
 
 ```bash
 mkdir concertmap
 cd concertmap
 git clone https://github.com/chupachupsy/concert_map_backend.git
 git clone https://github.com/chupachupsy/concert_map_frontend.git
+git clone https://github.com/chupachupsy/concert_map_telegram_bot.git
 cd concert_map_backend/deploy
 cp .env.example .env
-# задайте POSTGRES_PASSWORD, JWT_SECRET_KEY и SUPPORT_MESSAGE_ENCRYPTION_KEY в .env
+# задайте секреты backend и Telegram-параметры в .env
+docker compose run --rm telegram_bot python scripts/authorize_telegram.py
 docker compose up --build -d
 ```
 
 Для карт задайте `VITE_YANDEX_MAPS_API_KEY`. Для локального HTTP оставьте
 `AUTH_COOKIE_SECURE=false`, иначе браузер не сохранит cookie входа. PostgreSQL
 хранит данные в именованном томе `postgres_data`; обычные перезапуски контейнера
-и `docker compose down` данные не удаляют.
+и `docker compose down` данные не удаляют. Telethon-сессия бота сохраняется
+в `telegram_session_data`.
 
 **Проверка:**
 
@@ -143,6 +146,7 @@ python -m pytest -q
 - [Backend Dockerfile](Dockerfile)
 - [Frontend Dockerfile](https://github.com/chupachupsy/concert_map_frontend/blob/main/Dockerfile)
   (frontend нужно клонировать рядом с backend)
+- [Telegram bot Dockerfile](https://github.com/chupachupsy/concert_map_telegram_bot/blob/main/Dockerfile)
 - База использует официальный образ [`postgres:16`](https://github.com/docker-library/postgres/blob/master/16/bookworm/Dockerfile);
   отдельный Dockerfile проекта не нужен, данные хранятся в Docker volume.
 

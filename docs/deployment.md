@@ -5,14 +5,15 @@
 | Файл | Назначение |
 | ---- | ---------- |
 | `Dockerfile` | Образ backend: Python 3.14, зависимости, миграции, Uvicorn |
-| `deploy/docker-compose.yml` | PostgreSQL 16, backend и frontend |
+| `deploy/docker-compose.yml` | PostgreSQL 16, backend, frontend и Telegram-бот |
 | `deploy/.env.example` | Шаблон переменных окружения для Compose |
 | `.dockerignore` | Исключает `.env`, тесты, документацию и `deploy/` из контекста сборки |
 | [`concert_map_frontend/Dockerfile`](https://github.com/chupachupsy/concert_map_frontend/blob/main/Dockerfile) | Production-образ frontend на Nginx |
+| [`concert_map_telegram_bot/Dockerfile`](https://github.com/chupachupsy/concert_map_telegram_bot/blob/main/Dockerfile) | Образ Telegram-бота на Python 3.12 |
 
-Compose собирает frontend из соседнего репозитория `concert_map_frontend`.
-Перед запуском backend и frontend должны быть клонированы в общий каталог на
-одном уровне.
+Compose собирает frontend и Telegram-бота из соседних репозиториев.
+Перед запуском три репозитория должны быть клонированы в общий каталог на одном
+уровне.
 
 ## Требования
 
@@ -29,11 +30,12 @@ mkdir concertmap
 cd concertmap
 git clone https://github.com/chupachupsy/concert_map_backend.git
 git clone https://github.com/chupachupsy/concert_map_frontend.git
+git clone https://github.com/chupachupsy/concert_map_telegram_bot.git
 cd concert_map_backend
 cd deploy
 cp .env.example .env
-# задайте POSTGRES_PASSWORD, JWT_SECRET_KEY, SUPPORT_MESSAGE_ENCRYPTION_KEY
-# и VITE_YANDEX_MAPS_API_KEY
+# задайте секреты backend, параметры Telegram и VITE_YANDEX_MAPS_API_KEY
+docker compose run --rm telegram_bot python scripts/authorize_telegram.py
 docker compose up --build -d
 ```
 
@@ -50,8 +52,9 @@ docker compose down
 ```
 
 `docker compose down` сохраняет named volume `postgres_data`, поэтому база
-переживает остановку и пересоздание контейнера. Удаление базы вместе с томом
-(все данные будут потеряны):
+переживает остановку и пересоздание контейнера. Сессия Telethon хранится в
+`telegram_session_data`. Удаление томов уничтожит данные PostgreSQL и авторизацию
+бота:
 
 ```bash
 docker compose down -v
@@ -64,14 +67,16 @@ docker compose down -v
 | `postgres` | [`postgres:16`](https://github.com/docker-library/postgres/blob/master/16/bookworm/Dockerfile) | `POSTGRES_PORT:5432` | том `postgres_data` |
 | `backend` | сборка из `Dockerfile` | `BACKEND_PORT:8000` | без тома |
 | `frontend` | сборка из `concert_map_frontend/Dockerfile` | `FRONTEND_PORT:80` | без тома |
+| `telegram_bot` | сборка из `concert_map_telegram_bot/Dockerfile` | только внутренняя сеть, `8100` | том `telegram_session_data` |
 
 Backend стартует только после healthcheck PostgreSQL. При старте выполняется
 `alembic upgrade head`, затем запускается Uvicorn на `0.0.0.0:8000`.
-Telegram-бот в эти три контейнера не входит. Чтобы оставить его запущенным на
-хосте, задайте backend `TELEGRAM_GROUP_SERVICE_URL=http://host.docker.internal:8100`,
-в боте слушайте `0.0.0.0:8100`, используйте одинаковый
-`TELEGRAM_GROUP_SERVICE_TOKEN` и подключайте бот к БД через
-`localhost:${POSTGRES_PORT:-5432}`.
+Telegram-бот запускается после готовности backend и PostgreSQL. Его внутренний
+HTTP-сервис доступен backend по `http://telegram_bot:8100`; токен
+`TELEGRAM_GROUP_SERVICE_TOKEN` должен совпадать у бота и backend. Перед первым
+запуском выполните команду авторизации Telethon из быстрого старта; сессия
+сохраняется в отдельном Docker volume и повторно авторизовываться после обычного
+перезапуска не нужно.
 
 После применения миграций на чистой базе автоматически добавляются демо-данные
 для разработки: три пользователя, два события, две группы, заявки, связь
@@ -122,7 +127,11 @@ curl -X POST http://localhost:8000/api/event-admin/events/1/news \
 | `BASE_URL` | нет | Базовый адрес для ссылок в письмах, по умолчанию `http://localhost:8000` |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | для писем | Учётная запись SMTP (Gmail, SSL `smtp.gmail.com:465`) |
 | `ADMIN_EMAIL` | нет | Email существующего пользователя, которому при старте выдаётся роль `admin` |
-| `TELEGRAM_GROUP_SERVICE_URL`, `TELEGRAM_GROUP_SERVICE_TOKEN` | для групп | Сервис создания Telegram-групп; в Docker Compose бот доступен через `host.docker.internal:8100` |
+| `TELEGRAM_GROUP_SERVICE_URL`, `TELEGRAM_GROUP_SERVICE_TOKEN` | для групп | Внутренний адрес Telegram-бота (`http://telegram_bot:8100`) и общий с ботом токен |
+| `BOT_TOKEN`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `BOT_USERNAME` | да | Учётные данные бота и Telethon-пользователя |
+| `TELEGRAM_ADMIN_IDS`, `TELEGRAM_MODERATION_TOKEN` | для модерации | Telegram ID администраторов и общий с ботом токен модерации |
+| `TELEGRAM_USER_SESSION` | нет | Путь к файлу сессии; в контейнере хранится в томе `/data` |
+| `SOCIAL_CHECK_INTERVAL_SECONDS`, `TELEGRAM_PROXY` | нет | Интервал проверки соцсетей и необязательный прокси Telegram API |
 | `TIMEPAD_TOKEN` | рекомендуется | Bearer-токен API Timepad; хранить только в окружении |
 | `TIMEPAD_REQUEST_INTERVAL_SECONDS` | нет | Пауза между страницами, по умолчанию 1.1 с; нужна для соблюдения лимитов API |
 | `LOG_LEVEL` | нет | Уровень логирования, по умолчанию `INFO` |
