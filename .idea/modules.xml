@@ -2,6 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
+      <module fileurl="file://$PROJECT_DIR$/.idea/concert-map-telegram-bot.iml" filepath="$PROJECT_DIR$/.idea/concert-map-telegram-bot.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/concert_map_backend.iml" filepath="$PROJECT_DIR$/.idea/concert_map_backend.iml" />
       <module fileurl="file://$PROJECT_DIR$/../concert_map_frontend/.idea/concert_map_frontend.iml" filepath="$PROJECT_DIR$/../concert_map_frontend/.idea/concert_map_frontend.iml" />
     </modules>

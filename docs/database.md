@@ -64,6 +64,9 @@ alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
 | `admin_audit_logs` | Журнал административных изменений | `actor_user_id` → `users.id`; `before`/`after` — JSON |
 | `event_admin_events` | Закрепление событий за event-admin | Составной первичный ключ; индекс по `event_id` |
 | `news` | Новости, привязанные к событиям | `title` обязателен; `event_id` → `events.id` с `ON DELETE CASCADE`; `event_admin_id` → `users.id` с `ON DELETE SET NULL`; `url` опционален; индексы по `event_id` и `event_admin_id` |
+| `support_chats` | Чаты техподдержки и назначение администратора | Уникальный активный чат на пользователя; статусы `open`, `in_progress`, `waiting_user`, `waiting_admin`, `closed` |
+| `support_messages` | Сообщения чатов в зашифрованном виде | Составное ограничение `(chat_id, sender_id, client_message_id)`; текст хранится в `ciphertext` |
+| `support_chat_reads` | Последняя прочитанная позиция каждого пользователя в чате | Составной первичный ключ `(chat_id, user_id)`; каскадное удаление с чатом и пользователем |
 
 Полная ER-диаграмма — [`uml/schema.svg`](uml/schema.svg), исходник —
 [`uml/schema.puml`](uml/schema.puml).
