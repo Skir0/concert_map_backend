@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
+from app.core.dependencies import require_admin
 from app.models.sync_run import SyncRun
 from app.services.sync_worker import run_timepad_sync
 from app.schemas.timepad_event import normalize_city
@@ -18,6 +19,7 @@ from app.schemas.timepad_event import normalize_city
 router = APIRouter(
     prefix="/api/sync",
     tags=["Sync"],
+    dependencies=[Depends(require_admin)],
 )
 logger = logging.getLogger(__name__)
 

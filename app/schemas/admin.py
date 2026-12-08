@@ -19,6 +19,17 @@ class AdminUserDetail(BaseModel):
     groups: list[GroupResponse]
 
 
+class AdminUserRolesUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: NonEmptyString
+
+
+class AdminUserRolesResponse(BaseModel):
+    user_id: int
+    role: str
+
+
 class AdminGroupDetail(BaseModel):
     group: GroupResponse
     members: list[UserResponse]

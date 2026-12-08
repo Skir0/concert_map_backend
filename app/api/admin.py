@@ -3,11 +3,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.dependencies import get_current_user, require_role
+from app.core.dependencies import get_current_user, require_admin
 from app.db.database import get_db
 from app.models.application import Application
 from app.models.group import Group
 from app.models.rbac import AdminAuditLog
+from app.models.rbac import Role
 from app.models.user import User
 from app.models.event_submission import EventSubmission
 from app.schemas.admin import (
@@ -15,6 +16,8 @@ from app.schemas.admin import (
     AdminGroupDetail,
     AdminGroupUpdate,
     AdminUserDetail,
+    AdminUserRolesResponse,
+    AdminUserRolesUpdate,
 )
 from app.schemas.db_event import EventResponse
 from app.schemas.event_submission import EventSubmissionAdminRead, EventSubmissionReviewAction
@@ -29,7 +32,7 @@ from app.api.notifications_ws import publish_global_news
 router = APIRouter(
     prefix="/api/admin",
     tags=["Admin"],
-    dependencies=[Depends(require_role("admin"))],
+    dependencies=[Depends(require_admin)],
 )
 
 
@@ -221,6 +224,40 @@ async def get_user_detail(
         "events": [EventResponse.model_validate(event) for event in events_by_id.values()],
         "groups": [GroupResponse.model_validate(group) for group in groups_by_id.values()],
     }
+
+
+@router.patch("/users/{user_id}/roles", response_model=AdminUserRolesResponse)
+async def update_user_roles(
+    user_id: int,
+    data: AdminUserRolesUpdate,
+    admin: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user = await db.scalar(
+        select(User)
+        .options(selectinload(User.roles))
+        .where(User.id == user_id)
+        .with_for_update()
+    )
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    role = await db.scalar(select(Role).where(Role.name == data.role))
+    if role is None:
+        raise HTTPException(status_code=404, detail=f"Role not found: {data.role}")
+
+    before_roles = sorted(role.name for role in user.roles)
+    user.roles = [role]
+    db.add(AdminAuditLog(
+        actor_user_id=admin.id,
+        action="update",
+        entity_type="user_roles",
+        entity_id=user.id,
+        before={"roles": before_roles},
+        after={"role": role.name},
+    ))
+    await db.commit()
+    return {"user_id": user.id, "role": role.name}
 
 
 @router.get("/groups", response_model=list[AdminGroupDetail])
