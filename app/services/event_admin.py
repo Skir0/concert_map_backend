@@ -21,9 +21,11 @@ class EventAdminService:
         )
         return role_id is not None
 
-    async def list_managed_events(self, user_id: int) -> list[Event]:
-        if await self._is_global_admin(user_id):
-            return list((await self.db.scalars(select(Event).order_by(Event.starts_at, Event.id))).all())
+    async def list_managed_events(self, user_id: int, created_by_current: bool = False) -> list[Event]:
+        if await self._is_global_admin(user_id) and not created_by_current:
+            return list((await self.db.scalars(
+                select(Event).order_by(Event.starts_at, Event.id)
+            )).all())
 
         result = await self.db.scalars(
             select(Event)
@@ -54,6 +56,41 @@ class EventAdminService:
         if await self.can_manage_event(user, event_id):
             return event
         raise PermissionError("Access denied for this event")
+
+    async def create_event(self, user: User, **changes) -> Event:
+        existing = await self.db.scalar(
+            select(Event.id)
+            .where(
+                Event.title == changes["title"],
+                Event.starts_at == changes["starts_at"],
+            )
+            .limit(1)
+        )
+        if existing is not None:
+            raise ValueError("Такое событие уже существует в базе данных")
+
+        minimum_timepad_id = await self.db.scalar(
+            select(Event.timepad_id).order_by(Event.timepad_id.asc()).limit(1)
+        )
+        if minimum_timepad_id is not None and minimum_timepad_id < 0:
+            timepad_id = minimum_timepad_id - 1
+        else:
+            timepad_id = -1
+
+        event = Event(timepad_id=timepad_id, **changes)
+        self.db.add(event)
+        await self.db.flush()
+
+        await self.db.execute(
+            event_admin_events.insert().values(
+                user_id=user.id,
+                event_id=event.id,
+            )
+        )
+
+        await self.db.commit()
+        await self.db.refresh(event)
+        return event
 
     async def update_event(self, user: User, event_id: int, **changes) -> Event:
         event = await self.ensure_event_access(user, event_id)

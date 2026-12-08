@@ -56,6 +56,19 @@ class AdminApplicationUpdate(BaseModel):
     group_id: PositiveInt | None
 
 
+class EventAdminCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: NonEmptyString
+    artist_name: str | None = None
+    place_name: NonEmptyString
+    city: str | None = None
+    event_url: str | None = None
+    starts_at: datetime
+    latitude: float | None = None
+    longitude: float | None = None
+
+
 class EventAdminUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

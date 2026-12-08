@@ -74,6 +74,13 @@ async def test_admin_can_update_user_roles(database_client):
             password_hash=password_hasher.hash("admin-test-password"),
             roles=[admin_role],
         )
+        other_admin = User(
+            name="Other Admin",
+            email="other-admin@example.com",
+            virify=True,
+            password_hash=password_hasher.hash("other-admin-password"),
+            roles=[admin_role],
+        )
         target = User(
             name="Target",
             email="target@example.com",
@@ -81,13 +88,29 @@ async def test_admin_can_update_user_roles(database_client):
             password_hash=password_hasher.hash("target-test-password"),
             roles=[user_role],
         )
-        session.add_all([admin_role, user_role, event_admin_role, admin, target])
+        session.add_all([admin_role, user_role, event_admin_role, admin, other_admin, target])
         await session.flush()
         admin_id = admin.id
+        other_admin_id = other_admin.id
         target_id = target.id
 
     client.cookies.clear()
     client.cookies.set(COOKIE_NAME, create_access_token(admin_id))
+
+    users_response = await client.get("/api/admin/users")
+    assert users_response.status_code == 200
+    users_by_id = {item["id"]: item for item in users_response.json()}
+    assert {role["name"] for role in users_by_id[admin_id]["roles"]} == {"admin"}
+    assert {role["name"] for role in users_by_id[other_admin_id]["roles"]} == {"admin"}
+    assert {role["name"] for role in users_by_id[target_id]["roles"]} == {"user"}
+
+    other_admin_response = await client.patch(
+        f"/api/admin/users/{other_admin_id}/roles",
+        json={"role": "user"},
+    )
+    assert other_admin_response.status_code == 200
+    assert other_admin_response.json() == {"user_id": other_admin_id, "role": "user"}
+
     response = await client.patch(
         f"/api/admin/users/{target_id}/roles",
         json={"role": "event-admin"},
@@ -96,6 +119,11 @@ async def test_admin_can_update_user_roles(database_client):
     assert response.json() == {"user_id": target_id, "role": "event-admin"}
 
     async with sessions() as session:
+        other_admin_db = await session.get(User, other_admin_id)
+        assert other_admin_db is not None
+        await session.refresh(other_admin_db, ["roles"])
+        assert sorted(role.name for role in other_admin_db.roles) == ["user"]
+
         target_db = await session.get(User, target_id)
         assert target_db is not None
         await session.refresh(target_db, ["roles"])

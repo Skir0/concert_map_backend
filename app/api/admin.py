@@ -197,7 +197,13 @@ async def list_users(
     _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.scalars(select(User).order_by(User.id).offset(skip).limit(limit))
+    result = await db.scalars(
+        select(User)
+        .options(selectinload(User.roles))
+        .order_by(User.id)
+        .offset(skip)
+        .limit(limit)
+    )
     return result.all()
 
 
@@ -207,7 +213,11 @@ async def get_user_detail(
     _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await db.get(User, user_id)
+    user = await db.scalar(
+        select(User)
+        .options(selectinload(User.roles))
+        .where(User.id == user_id)
+    )
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     applications = await db.scalars(
@@ -269,7 +279,7 @@ async def list_groups(
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Group).options(
-        selectinload(Group.applications).selectinload(Application.user)
+        selectinload(Group.applications).selectinload(Application.user).selectinload(User.roles)
     ).order_by(Group.id).offset(skip).limit(limit)
     if event_id is not None:
         query = query.where(Group.event_id == event_id)
@@ -288,7 +298,11 @@ async def get_group_detail(
 ):
     group = await db.scalar(
         select(Group)
-        .options(selectinload(Group.applications).selectinload(Application.user))
+        .options(
+            selectinload(Group.applications)
+            .selectinload(Application.user)
+            .selectinload(User.roles)
+        )
         .where(Group.id == group_id)
     )
     if group is None:
