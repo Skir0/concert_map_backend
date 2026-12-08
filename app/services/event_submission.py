@@ -83,7 +83,7 @@ class EventSubmissionService:
     async def list_for_user(self, user_id: int, status: str | None = None):
         query = select(EventSubmission).where(EventSubmission.user_id == user_id)
         if status:
-            query = query.where(EventSubmission.status == status)
+            query = query.where(EventSubmission.status == SubmissionStatus(status.lower()))
         query = query.order_by(EventSubmission.created_at.desc())
         result = await self.db.execute(query)
         return result.scalars().all()
@@ -91,7 +91,7 @@ class EventSubmissionService:
     async def list_for_admin(self, status: str | None = None):
         query = select(EventSubmission).order_by(EventSubmission.created_at.desc())
         if status:
-            query = query.where(EventSubmission.status == status)
+            query = query.where(EventSubmission.status == SubmissionStatus(status.lower()))
         result = await self.db.execute(query)
         return result.scalars().all()
 

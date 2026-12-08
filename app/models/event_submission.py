@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum as PyEnum
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, DateTime, Double, Enum as SAEnum, ForeignKey, Integer, String, Text, func
+from sqlalchemy import BigInteger, DateTime, Double, ForeignKey, Integer, String, Text, TypeDecorator, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -17,6 +17,23 @@ class SubmissionStatus(str, PyEnum):
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
+
+
+class SubmissionStatusType(TypeDecorator[SubmissionStatus]):
+    impl = String
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if isinstance(value, SubmissionStatus):
+            value = value.value
+        return str(value).upper()
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        return SubmissionStatus(str(value).lower())
 
 
 class EventSubmission(Base):
@@ -39,7 +56,7 @@ class EventSubmission(Base):
     artist_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     source_type: Mapped[str] = mapped_column(String(40), nullable=False, default="site")
     status: Mapped[SubmissionStatus] = mapped_column(
-        SAEnum(SubmissionStatus, native_enum=False, name="submission_status"),
+        SubmissionStatusType(),
         nullable=False,
         default=SubmissionStatus.PENDING,
         index=True,
