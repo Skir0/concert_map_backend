@@ -48,7 +48,13 @@
 возвращаются как `{"detail": "..."}`; ошибки валидации — HTTP 422.
 
 Краткое описание REST и WebSocket API чата поддержки приведено в
-[`support.md`](support.md). WebSocket endpoint: `/ws/support`.
+[`support.md`](support.md). Поддерживаются REST-маркеры чтения для пользователя
+и администратора. WebSocket endpoints: `/ws/support` для сообщений и
+`/ws/notifications` для realtime-уведомлений о глобальных новостях.
+
+Администратор заменяет роль пользователя через
+`PATCH /api/admin/users/{user_id}/roles`; допустимые значения — `user`,
+`event-admin`, `admin`. Изменение записывается в аудит-журнал.
 
 ## Документы в хранилище
 

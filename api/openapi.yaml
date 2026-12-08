@@ -2,10 +2,14 @@ openapi: 3.1.0
 info:
   title: ConcertMap API
   description: 'REST API сервиса ConcertMap: события, группы, заявки, пользователи,
-    модерация и синхронизация с Timepad. Аутентификация — HttpOnly-cookie `users_access_token`
-    (JWT, HS256), которую устанавливает `POST /api/auth/login`. Ошибки — `{"detail":
-    "..."}` (FastAPI), HTTP 422 — ошибки валидации. Спецификация сгенерирована из
-    приложения (`GET /openapi.json`); при изменении маршрутов файл перегенерируется.'
+    новости, модерация, поддержка и синхронизация с Timepad. Аутентификация — HttpOnly-cookie
+    `users_access_token` (JWT, HS256), которую устанавливает `POST /api/auth/login`.
+    REST-маркеры чтения доступны под `/api/support/chats/{chat_id}/read` и
+    `/api/support/admin/chats/{chat_id}/read`. WebSocket endpoints `/ws/support` и
+    `/ws/notifications` описаны в `docs/support.md`, поскольку OpenAPI 3.1 не
+    является частью контракта этих handshake-интерфейсов. Ошибки — `{"detail":"..."}`
+    (FastAPI), HTTP 422 — ошибки валидации. Спецификация сгенерирована из приложения
+    (`GET /openapi.json`); при изменении маршрутов файл перегенерируется.'
   version: 1.0.0
 paths:
   /api/timepad/events/:
