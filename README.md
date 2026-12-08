@@ -194,7 +194,7 @@ REST API чата доступен под `/api/support`, администрат
 
 Текущий пользователь извлекается из HttpOnly-cookie и проверяется в
 [`app/core/dependencies.py`](app/core/dependencies.py). Там же находятся
-зависимости `require_role`, `require_any_role`, `require_permission` и проверка
+зависимости `require_any_role`, `require_permission` и проверка
 объектной области `user_can_manage_event`. Для `event-admin` область доступа
 хранится в связующей таблице `event_admin_events`; `admin` имеет глобальный
 доступ. Модель RBAC и журнал аудита находятся в

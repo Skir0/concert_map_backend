@@ -107,7 +107,7 @@ alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
 закрепляется за конкретными событиями через `event_admin_events`.
 
 Проверка прав — в [`app/core/dependencies.py`](../app/core/dependencies.py):
-`get_current_user`, `require_role`, `require_any_role`, `require_permission`,
+`get_current_user`, `require_any_role`, `require_permission`,
 `user_can_manage_event`.
 
 ## Тестовая база

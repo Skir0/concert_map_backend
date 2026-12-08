@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_user, require_role
+from app.core.dependencies import get_current_user, require_admin
 from app.db.database import get_db
 from app.models.support import SupportChatStatus, SupportMessage
 from app.models.user import User
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api/support", tags=["Support"])
 admin_router = APIRouter(
     prefix="/api/support/admin",
     tags=["Support Admin"],
-    dependencies=[Depends(require_role("admin"))],
+    dependencies=[Depends(require_admin)],
 )
 
 

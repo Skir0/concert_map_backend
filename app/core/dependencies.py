@@ -82,27 +82,6 @@ async def user_can_manage_event(user: User, event_id: int, db: AsyncSession) -> 
     )
     return assignment is not None
 
-
-async def require_event_admin(
-    event_id: int,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> User:
-    if not await user_can_manage_event(user, event_id, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
-    return user
-
-
-async def require_event_admin_for_event(
-    event_id: int,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> User:
-    if not await user_can_manage_event(user, event_id, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
-    return user
-
-
 def require_permission(permission_code: str):
     async def dependency(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> User:
         permission = await db.scalar(
@@ -133,7 +112,6 @@ def require_any_role(*role_names: str):
 
     return dependency
 
+require_admin = require_any_role("admin")
 
-def require_role(role_name: str):
-    return require_any_role(role_name)
 
