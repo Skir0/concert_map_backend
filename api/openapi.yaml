@@ -272,6 +272,8 @@ paths:
           content:
             application/json:
               schema: {}
+      security:
+      - APIKeyCookie: []
   /api/sync/timepad/{city}:
     post:
       tags:
@@ -284,6 +286,8 @@ paths:
 
         и возвращает итоговый результат.'
       operationId: sync_timepad_city_api_sync_timepad__city__post
+      security:
+      - APIKeyCookie: []
       parameters:
       - name: city
         in: path
@@ -312,6 +316,8 @@ paths:
       summary: Get Sync Status
       description: Возвращает состояние запуска синхронизации по его идентификатору.
       operationId: get_sync_status_api_sync_timepad__sync_id__get
+      security:
+      - APIKeyCookie: []
       parameters:
       - name: sync_id
         in: path
@@ -430,6 +436,69 @@ paths:
       responses:
         '204':
           description: Successful Response
+  /api/users/me/avatar:
+    put:
+      tags:
+      - Users
+      summary: Upload Avatar
+      operationId: upload_avatar_api_users_me_avatar_put
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: x-requested-with
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Requested-With
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+    delete:
+      tags:
+      - Users
+      summary: Delete Avatar
+      operationId: delete_avatar_api_users_me_avatar_delete
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: x-requested-with
+        in: header
+        required: true
+        schema:
+          type: string
+          title: X-Requested-With
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/auth/change-email/request:
     post:
       tags:
@@ -1038,6 +1107,8 @@ paths:
       - Users
       summary: Delete User
       operationId: delete_user_api_users__user_id__delete
+      security:
+      - APIKeyCookie: []
       parameters:
       - name: user_id
         in: path
@@ -1045,6 +1116,354 @@ paths:
         schema:
           type: integer
           title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/news/global:
+    get:
+      tags:
+      - News
+      summary: Get Global News
+      operationId: get_global_news_api_news_global_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsResponse'
+                title: Response Get Global News Api News Global Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/search:
+    get:
+      tags:
+      - Search
+      summary: Search
+      description: Полнотекстовый поиск по событиям и новостям с фильтрами и сортировкой.
+      operationId: search_api_search_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 500
+          - type: 'null'
+          title: Q
+      - name: type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - event
+            - news
+            type: string
+          - type: 'null'
+          title: Type
+      - name: city
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 64
+          - type: 'null'
+          title: City
+      - name: date_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Date From
+      - name: date_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Date To
+      - name: artist
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+          title: Artist
+      - name: place
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+          title: Place
+      - name: author_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0
+          - type: 'null'
+          title: Author Id
+      - name: sort
+        in: query
+        required: false
+        schema:
+          enum:
+          - relevance
+          - date
+          - title
+          type: string
+          default: relevance
+          title: Sort
+      - name: order
+        in: query
+        required: false
+        schema:
+          enum:
+          - asc
+          - desc
+          type: string
+          default: desc
+          title: Order
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/news:
+    get:
+      tags:
+      - Admin
+      summary: List News
+      operationId: list_news_api_admin_news_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: skip
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Skip
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: is_global
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Global
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0
+          - type: 'null'
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsResponse'
+                title: Response List News Api Admin News Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Admin
+      summary: Create Global News
+      operationId: create_global_news_api_admin_news_post
+      security:
+      - APIKeyCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminNewsCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/news/{news_id}:
+    get:
+      tags:
+      - Admin
+      summary: Get News
+      operationId: get_news_api_admin_news__news_id__get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: news_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: News Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - Admin
+      summary: Update Global News
+      operationId: update_global_news_api_admin_news__news_id__patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: news_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: News Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminNewsUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Admin
+      summary: Delete Global News
+      operationId: delete_global_news_api_admin_news__news_id__delete
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: news_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: News Id
       responses:
         '204':
           description: Successful Response
@@ -1242,6 +1661,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminUserDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/users/{user_id}/roles:
+    patch:
+      tags:
+      - Admin
+      summary: Update User Roles
+      operationId: update_user_roles_api_admin_users__user_id__roles_patch
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserRolesUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserRolesResponse'
         '422':
           description: Validation Error
           content:
@@ -1734,6 +2187,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Event Admin
+      summary: List Event News For Admin
+      operationId: list_event_news_for_admin_api_event_admin_events__event_id__news_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsResponse'
+                title: Response List Event News For Admin Api Event Admin Events  Event
+                  Id  News Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/event-admin/events/{event_id}/news/{news_id}:
     patch:
       tags:
@@ -1797,6 +2281,39 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Event Admin
+      summary: Get Event News For Admin
+      operationId: get_event_news_for_admin_api_event_admin_events__event_id__news__news_id__get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      - name: news_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: News Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsResponse'
         '422':
           description: Validation Error
           content:
@@ -2095,6 +2612,78 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/chats/{chat_id}/read:
+    post:
+      tags:
+      - Support
+      summary: Mark Support Chat Read
+      operationId: mark_support_chat_read_api_support_chats__chat_id__read_post
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: chat_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Chat Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/ChatReadUpdate'
+              - type: 'null'
+              title: Data
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatReadResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/support/admin/chats/{chat_id}/read:
+    post:
+      tags:
+      - Support Admin
+      summary: Mark Admin Support Chat Read
+      operationId: mark_admin_support_chat_read_api_support_admin_chats__chat_id__read_post
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: chat_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Chat Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/ChatReadUpdate'
+              - type: 'null'
+              title: Data
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatReadResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/support/admin/chats:
     get:
       tags:
@@ -2336,206 +2925,6 @@ paths:
           content:
             application/json:
               schema: {}
-  /api/users/me/avatar:
-    put:
-      tags:
-      - Users
-      summary: Upload Avatar
-      operationId: upload_avatar_api_users_me_avatar_put
-      security:
-      - APIKeyCookie: []
-      parameters:
-      - name: x-requested-with
-        in: header
-        required: true
-        schema:
-          type: string
-          title: X-Requested-With
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required:
-              - file
-              properties:
-                file:
-                  type: string
-                  format: binary
-    delete:
-      tags:
-      - Users
-      summary: Delete Avatar
-      operationId: delete_avatar_api_users_me_avatar_delete
-      security:
-      - APIKeyCookie: []
-      parameters:
-      - name: x-requested-with
-        in: header
-        required: true
-        schema:
-          type: string
-          title: X-Requested-With
-      responses:
-        '204':
-          description: Successful Response
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /api/search:
-    get:
-      tags:
-      - Search
-      summary: Search
-      description: Полнотекстовый поиск по событиям и новостям с фильтрами и сортировкой.
-      operationId: search_api_search_get
-      parameters:
-      - name: q
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 500
-          - type: 'null'
-          title: Q
-      - name: type
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - enum:
-            - event
-            - news
-            type: string
-          - type: 'null'
-          title: Type
-      - name: city
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 64
-          - type: 'null'
-          title: City
-      - name: date_from
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Date From
-      - name: date_to
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Date To
-      - name: artist
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 200
-          - type: 'null'
-          title: Artist
-      - name: place
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 200
-          - type: 'null'
-          title: Place
-      - name: author_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-            exclusiveMinimum: 0
-          - type: 'null'
-          title: Author Id
-      - name: sort
-        in: query
-        required: false
-        schema:
-          enum:
-          - relevance
-          - date
-          - title
-          type: string
-          default: relevance
-          title: Sort
-      - name: order
-        in: query
-        required: false
-        schema:
-          enum:
-          - asc
-          - desc
-          type: string
-          default: desc
-          title: Order
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          maximum: 100
-          minimum: 1
-          default: 20
-          title: Limit
-      - name: offset
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 0
-          default: 0
-          title: Offset
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SearchResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     AdminApplicationUpdate:
@@ -2608,6 +2997,15 @@ components:
           type: string
           format: date-time
           title: Updated At
+        last_read_message_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Last Read Message Id
+        unread_count:
+          type: integer
+          title: Unread Count
+          default: 0
         user:
           $ref: '#/components/schemas/SupportUserResponse'
         assigned_admin:
@@ -2669,6 +3067,63 @@ components:
       additionalProperties: false
       type: object
       title: AdminGroupUpdate
+    AdminNewsCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Url
+        event_id:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Event Id
+        is_global:
+          type: boolean
+          title: Is Global
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      title: AdminNewsCreate
+    AdminNewsUpdate:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Title
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Url
+        event_id:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Event Id
+        is_global:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Global
+      additionalProperties: false
+      type: object
+      title: AdminNewsUpdate
     AdminUserDetail:
       properties:
         user:
@@ -2689,6 +3144,30 @@ components:
       - events
       - groups
       title: AdminUserDetail
+    AdminUserRolesResponse:
+      properties:
+        user_id:
+          type: integer
+          title: User Id
+        role:
+          type: string
+          title: Role
+      type: object
+      required:
+      - user_id
+      - role
+      title: AdminUserRolesResponse
+    AdminUserRolesUpdate:
+      properties:
+        role:
+          type: string
+          minLength: 1
+          title: Role
+      additionalProperties: false
+      type: object
+      required:
+      - role
+      title: AdminUserRolesUpdate
     ApplicationResponse:
       properties:
         id:
@@ -2772,6 +3251,39 @@ components:
       required:
       - items
       title: ChatPage
+    ChatReadResponse:
+      properties:
+        chat_id:
+          type: integer
+          title: Chat Id
+        user_id:
+          type: integer
+          title: User Id
+        last_read_message_id:
+          type: integer
+          title: Last Read Message Id
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - chat_id
+      - user_id
+      - last_read_message_id
+      - updated_at
+      title: ChatReadResponse
+    ChatReadUpdate:
+      properties:
+        last_read_message_id:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Last Read Message Id
+      additionalProperties: false
+      type: object
+      title: ChatReadUpdate
     ChatStatusUpdate:
       properties:
         status:
@@ -3512,6 +4024,10 @@ components:
             maxLength: 2048
           - type: 'null'
           title: Url
+        is_global:
+          type: boolean
+          title: Is Global
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -3526,8 +4042,13 @@ components:
           type: string
           title: Title
         event_id:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Event Id
+        is_global:
+          type: boolean
+          title: Is Global
         event_admin_id:
           anyOf:
           - type: integer
@@ -3543,6 +4064,7 @@ components:
       - id
       - title
       - event_id
+      - is_global
       - event_admin_id
       - url
       title: NewsResponse
@@ -3561,6 +4083,11 @@ components:
             maxLength: 2048
           - type: 'null'
           title: Url
+        is_global:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Global
       additionalProperties: false
       type: object
       title: NewsUpdate
@@ -3627,6 +4154,96 @@ components:
       - age
       - city
       title: RegisterRequest
+    SearchItem:
+      properties:
+        type:
+          type: string
+          enum:
+          - event
+          - news
+          title: Type
+        id:
+          type: integer
+          title: Id
+        title:
+          type: string
+          title: Title
+        date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Date
+        event_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Event Id
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        artist_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Artist Name
+        place_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Place Name
+        author_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Author Id
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+        relevance:
+          type: number
+          title: Relevance
+      type: object
+      required:
+      - type
+      - id
+      - title
+      - date
+      - event_id
+      - city
+      - artist_name
+      - place_name
+      - author_id
+      - url
+      - relevance
+      title: SearchItem
+    SearchResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SearchItem'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        limit:
+          type: integer
+          title: Limit
+        offset:
+          type: integer
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: SearchResponse
     SocialPostResponse:
       properties:
         id:
@@ -3695,6 +4312,15 @@ components:
           type: string
           format: date-time
           title: Updated At
+        last_read_message_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Last Read Message Id
+        unread_count:
+          type: integer
+          title: Unread Count
+          default: 0
       type: object
       required:
       - id
@@ -3925,96 +4551,6 @@ components:
       - msg
       - type
       title: ValidationError
-    SearchItem:
-      properties:
-        type:
-          type: string
-          enum:
-          - event
-          - news
-          title: Type
-        id:
-          type: integer
-          title: Id
-        title:
-          type: string
-          title: Title
-        date:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Date
-        event_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Event Id
-        city:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: City
-        artist_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Artist Name
-        place_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Place Name
-        author_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Author Id
-        url:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Url
-        relevance:
-          type: number
-          title: Relevance
-      type: object
-      required:
-      - type
-      - id
-      - title
-      - date
-      - event_id
-      - city
-      - artist_name
-      - place_name
-      - author_id
-      - url
-      - relevance
-      title: SearchItem
-    SearchResponse:
-      properties:
-        items:
-          items:
-            $ref: '#/components/schemas/SearchItem'
-          type: array
-          title: Items
-        total:
-          type: integer
-          title: Total
-        limit:
-          type: integer
-          title: Limit
-        offset:
-          type: integer
-          title: Offset
-      type: object
-      required:
-      - items
-      - total
-      - limit
-      - offset
-      title: SearchResponse
   securitySchemes:
     APIKeyCookie:
       type: apiKey
