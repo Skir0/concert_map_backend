@@ -15,6 +15,14 @@ def test_sync_window_uses_three_calendar_months():
     assert actual_end == datetime(2026, 4, 30, 12, 0, tzinfo=timezone.utc)
 
 
+def test_retention_cutoff_uses_three_calendar_months():
+    now = datetime(2026, 5, 31, 12, 0, tzinfo=timezone.utc)
+
+    assert TimepadService.retention_cutoff(now) == datetime(
+        2026, 2, 28, 12, 0, tzinfo=timezone.utc
+    )
+
+
 def test_event_params_include_incremental_date_window():
     start = datetime(2026, 9, 30, tzinfo=timezone.utc)
     end = datetime(2026, 12, 30, tzinfo=timezone.utc)

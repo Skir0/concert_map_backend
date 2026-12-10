@@ -1,18 +1,22 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 import logging
 
 import httpx
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import async_session
 from app.models.sync_run import SyncRun
-from app.services.event_sync import EventSyncService
+from app.services.event_sync import EventSyncService, delete_expired_events
 from app.services.timepad import TimepadService
 
 logger = logging.getLogger(__name__)
+ALL_CITIES_SCOPE = "__all__"
+SCHEDULED_PAGE_SIZE = 100
 
 
 async def recover_stale_sync_runs() -> int:
@@ -86,6 +90,60 @@ async def run_timepad_sync(
             await session.commit()
 
 
+async def start_scheduled_timepad_sync() -> int | None:
+    """Create and run an all-cities sync unless one is already active."""
+    async with async_session() as session:
+        active_sync_id = await session.scalar(
+            select(SyncRun.id).where(
+                SyncRun.status.in_(("queued", "running")),
+            )
+        )
+        if active_sync_id is not None:
+            logger.info(
+                "Scheduled Timepad sync skipped: sync_id=%s is already active",
+                active_sync_id,
+            )
+            return None
+
+        run = SyncRun(
+            city=ALL_CITIES_SCOPE,
+            page_size=SCHEDULED_PAGE_SIZE,
+            status="queued",
+        )
+        session.add(run)
+        try:
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+            active_sync_id = await session.scalar(
+                select(SyncRun.id).where(
+                    SyncRun.status.in_(("queued", "running")),
+                )
+            )
+            if active_sync_id is None:
+                raise
+            logger.info(
+                "Scheduled Timepad sync skipped: sync_id=%s became active",
+                active_sync_id,
+            )
+            return None
+        await session.refresh(run)
+        sync_id = run.id
+
+    await run_timepad_sync(sync_id, None, SCHEDULED_PAGE_SIZE)
+    return sync_id
+
+
+async def timepad_sync_scheduler(interval_seconds: int) -> None:
+    """Run a full Timepad sync immediately and repeat on the configured interval."""
+    while True:
+        try:
+            await start_scheduled_timepad_sync()
+        except Exception:
+            logger.exception("Scheduled Timepad sync could not be started")
+        await asyncio.sleep(interval_seconds)
+
+
 async def _mark_running(
     session: AsyncSession,
     run: SyncRun,
@@ -125,6 +183,7 @@ async def _process_sync(
         end,
         city,
     )
+    deleted_events = await delete_expired_events(session)
     run.received = len(events)
     for field in ("synced", "inserted", "updated", "unchanged", "skipped"):
         setattr(run, field, result[field])
@@ -132,13 +191,14 @@ async def _process_sync(
     await session.commit()
     logger.info(
         "Timepad sync %s completed import: received=%s inserted=%s "
-        "updated=%s unchanged=%s skipped=%s",
+        "updated=%s unchanged=%s skipped=%s deleted=%s",
         run.id,
         run.received,
         run.inserted,
         run.updated,
         run.unchanged,
         run.skipped,
+        deleted_events,
     )
 
 

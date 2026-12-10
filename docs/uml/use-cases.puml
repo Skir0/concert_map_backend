@@ -10,6 +10,7 @@ actor "Event-admin" as event_admin
 actor "Timepad API" as timepad <<external>>
 actor "Сервис Telegram-бота" as telegram <<external>>
 actor "SMTP-сервер" as smtp <<external>>
+actor "Планировщик" as scheduler <<internal>>
 
 user --|> guest
 admin --|> user
@@ -17,6 +18,7 @@ event_admin --|> user
 
 rectangle "ConcertMap" {
   usecase "Просматривать события и города" as uc_browse
+  usecase "Выбрать язык интерфейса" as uc_language
   usecase "Фильтровать события" as uc_filter
   usecase "Открыть карточку события" as uc_event
   usecase "Зарегистрироваться и подтвердить email" as uc_register
@@ -32,9 +34,11 @@ rectangle "ConcertMap" {
   usecase "Управлять пользователями, группами и заявками" as uc_admin
   usecase "Управлять закреплёнными событиями и новостями" as uc_event_admin
   usecase "Синхронизировать события" as uc_sync
+  usecase "Автоматически обновлять каталог\nи удалять архив старше 3 месяцев" as uc_auto_sync
 }
 
 guest --> uc_browse
+guest --> uc_language
 guest --> uc_filter
 guest --> uc_event
 user --> uc_register
@@ -49,11 +53,13 @@ user --> uc_my_lists
 admin --> uc_moderate
 admin --> uc_admin
 admin --> uc_sync
+ scheduler --> uc_auto_sync
 event_admin --> uc_event_admin
 
 uc_create_group ..> telegram : <<include>>
 uc_register ..> smtp : <<include>>
 uc_change ..> smtp : <<include>>
 uc_sync --> timepad
+uc_auto_sync --> timepad
 
 @enduml

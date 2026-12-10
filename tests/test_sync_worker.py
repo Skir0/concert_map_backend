@@ -42,6 +42,37 @@ async def test_missing_sync_does_not_commit(session):
     session.commit.assert_not_awaited()
 
 
+async def test_scheduled_sync_skips_when_all_cities_sync_is_active(session):
+    session.scalar.return_value = 41
+
+    result = await sync_worker.start_scheduled_timepad_sync()
+
+    assert result is None
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
+async def test_scheduled_sync_creates_full_catalog_run(session, monkeypatch):
+    session.scalar.return_value = None
+
+    async def set_run_id(run):
+        run.id = 42
+
+    session.refresh.side_effect = set_run_id
+    run_sync = AsyncMock()
+    monkeypatch.setattr(sync_worker, "run_timepad_sync", run_sync)
+
+    sync_id = await sync_worker.start_scheduled_timepad_sync()
+
+    assert sync_id == 42
+    created_run = session.add.call_args.args[0]
+    assert created_run.city == sync_worker.ALL_CITIES_SCOPE
+    assert created_run.page_size == sync_worker.SCHEDULED_PAGE_SIZE
+    assert created_run.status == "queued"
+    session.commit.assert_awaited_once()
+    run_sync.assert_awaited_once_with(42, None, sync_worker.SCHEDULED_PAGE_SIZE)
+
+
 @pytest.mark.parametrize("stale_ids", [[], [1, 2]])
 async def test_recover_stale_runs(session, stale_ids):
     result = Mock()

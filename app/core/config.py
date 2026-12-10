@@ -34,6 +34,7 @@ class Settings(BaseSettings):
 
     timepad_token: SecretStr | None = None
     timepad_request_interval_seconds: float = Field(default=1.1, ge=0)
+    timepad_sync_interval_seconds: int = Field(default=8 * 60 * 60, ge=60)
     cors_allowed_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:3000",

@@ -28,6 +28,16 @@ def _make_client() -> httpx.AsyncClient:
 class TimepadService:
 
     @staticmethod
+    def retention_cutoff(now: datetime | None = None) -> datetime:
+        """Return the instant three calendar months before ``now``."""
+        cutoff = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        month = cutoff.month - 3
+        year = cutoff.year + (month - 1) // 12
+        month = (month - 1) % 12 + 1
+        day = min(cutoff.day, calendar.monthrange(year, month)[1])
+        return cutoff.replace(year=year, month=month, day=day)
+
+    @staticmethod
     def sync_window(now: datetime | None = None) -> tuple[datetime, datetime]:
         """Формирует окно синхронизации на текущий момент и три месяца вперёд."""
         start = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)

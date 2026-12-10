@@ -1,10 +1,13 @@
+import asyncio
 import logging
+from contextlib import suppress
 from contextlib import asynccontextmanager
 from time import monotonic
 from sqlalchemy import select, func
 from sqlalchemy.dialects.postgresql import insert
 from app.db.database import async_session
 from app.core.config import settings
+from app.services.sync_worker import timepad_sync_scheduler
 from app.models import User
 from app.models.rbac import Role, user_roles
 
@@ -19,6 +22,7 @@ logger = logging.getLogger(__name__)
 from app.api.db_events import router as db_events_router
 from app.api.timepad_events import router as timepad_events_router
 from app.api.sync import router as sync_router
+from app.api.language_preferences import router as language_preferences_router
 from app.api.auth import router as auth_router
 from app.api.avatars import router as avatars_router
 from app.api.account_changes import router as account_changes_router
@@ -40,9 +44,17 @@ from app.api.support_page import router as support_page_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await bootstrap_admin_role()
+    sync_task = asyncio.create_task(
+        timepad_sync_scheduler(settings.timepad_sync_interval_seconds)
+    )
     logger.info("Application started")
-    yield
-    logger.info("Application stopped")
+    try:
+        yield
+    finally:
+        sync_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await sync_task
+        logger.info("Application stopped")
 
 
 app = FastAPI(
@@ -169,6 +181,7 @@ async def bootstrap_admin_role() -> None:
 app.include_router(timepad_events_router)
 app.include_router(db_events_router)
 app.include_router(sync_router)
+app.include_router(language_preferences_router)
 app.include_router(auth_router)
 app.include_router(avatars_router)
 app.include_router(account_changes_router)

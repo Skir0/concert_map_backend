@@ -8,9 +8,10 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.event import Event
 from app.core.logging import TRACE
+from app.models.event import Event
 from app.services.geocoding import GeocodingService, extract_street_address
+from app.services.timepad import TimepadService
 from app.schemas.timepad_event import (
     TimepadEventPayload,
     parse_timepad_event,
@@ -18,6 +19,29 @@ from app.schemas.timepad_event import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+async def delete_expired_events(
+    session: AsyncSession,
+    now: datetime | None = None,
+) -> int:
+    """Delete events older than three calendar months and their dependants."""
+    cutoff = TimepadService.retention_cutoff(now)
+    result = await session.scalars(
+        select(Event).where(Event.starts_at < cutoff)
+    )
+    expired_events = result.all()
+    for event in expired_events:
+        await session.delete(event)
+    if expired_events:
+        await session.commit()
+    logger.info(
+        "Expired events removed: count=%s cutoff=%s",
+        len(expired_events),
+        cutoff.isoformat(),
+    )
+    return len(expired_events)
+
 
 _ARTIST_PREFIX = re.compile(
     r"^(?:концерт|выступление|шоу)\s+(?:группы|артиста|исполнителя)\s+"
