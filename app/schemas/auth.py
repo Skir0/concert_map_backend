@@ -24,6 +24,13 @@ class RegisterRequest(LoginRequest):
     city: NonEmptyString
 
 
+class AuthRoleResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -34,3 +41,4 @@ class UserResponse(BaseModel):
     email: str | None
     virify: bool
     avatar_url: str | None = None
+    roles: list[AuthRoleResponse] = Field(default_factory=list)

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app.main import app
-from app.models import Application, Event, Group, News
+from app.models import Application, Event, EventSubscription, Group, News
 from app.services.auth import COOKIE_NAME, create_access_token
 
 
@@ -54,9 +54,7 @@ async def test_profile_lists_include_created_and_joined_groups(registered_databa
         assert response.json() == expected_groups
         response = await client.get("/api/users/me/events", headers=auth_headers(user_id))
         assert response.status_code == 200
-        assert {item["id"] for item in response.json()} == {
-            group["event_id"] for group in expected_groups
-        }
+        assert response.json() == []
 
 
 @pytest.mark.asyncio
@@ -74,6 +72,10 @@ async def test_profile_lists_use_only_current_users_applications(registered_data
             Application(user_id=2, event_id=1, group_id=own_group.id),
             Application(user_id=2, event_id=2, group_id=other_group.id),
             Application(user_id=3, event_id=2, group_id=None),
+            EventSubscription(user_id=1, event_id=1),
+            EventSubscription(user_id=2, event_id=1),
+            EventSubscription(user_id=2, event_id=2),
+            EventSubscription(user_id=3, event_id=2),
         ])
 
     # A supplied user_id must not override the authenticated identity.
@@ -120,6 +122,10 @@ async def test_profile_lists_order_and_pagination(registered_database_client):
             Application(user_id=1, event_id=event_id, group_id=event_id)
             for event_id in (1, 2, 3)
         ])
+        session.add_all([
+            EventSubscription(user_id=1, event_id=event_id)
+            for event_id in (1, 2, 3)
+        ])
 
     for resource, expected_ids in (("events", [2, 3, 1]), ("groups", [1, 2, 3])):
         response = await client.get(f"/api/users/me/{resource}", headers=auth_headers(1))
@@ -160,6 +166,8 @@ async def test_my_news_uses_current_users_applications_and_sorts_by_event_date(
             Application(user_id=1, event_id=1),
             Application(user_id=1, event_id=2),
             Application(user_id=2, event_id=1),
+            EventSubscription(user_id=1, event_id=1),
+            EventSubscription(user_id=1, event_id=2),
         ])
 
     response = await client.get("/api/users/me/news", headers=auth_headers(1))
@@ -185,3 +193,31 @@ async def test_my_news_uses_current_users_applications_and_sorts_by_event_date(
     response = await client.get("/api/users/me/news", headers=auth_headers(3))
     assert response.status_code == 200
     assert response.json() == []
+
+
+@pytest.mark.asyncio
+async def test_event_subscription_controls_personal_news(registered_database_client):
+    client, sessions = registered_database_client
+    async with sessions.begin() as session:
+        session.add(News(id=501, title="Subscribed update", event_id=1))
+
+    status_response = await client.get("/api/events/1/subscription", headers=auth_headers(1))
+    assert status_response.status_code == 200
+    assert status_response.json() == {"subscribed": False}
+
+    subscribe_response = await client.post("/api/events/1/subscription", headers=auth_headers(1))
+    assert subscribe_response.status_code == 201
+    assert subscribe_response.json() == {"subscribed": True}
+
+    news_response = await client.get("/api/users/me/news", headers=auth_headers(1))
+    assert news_response.status_code == 200
+    assert [item["id"] for item in news_response.json()] == [501]
+
+    unsubscribe_response = await client.delete("/api/events/1/subscription", headers=auth_headers(1))
+    assert unsubscribe_response.status_code == 204
+
+    status_response = await client.get("/api/events/1/subscription", headers=auth_headers(1))
+    assert status_response.json() == {"subscribed": False}
+
+    news_response = await client.get("/api/users/me/news", headers=auth_headers(1))
+    assert news_response.json() == []

@@ -4,8 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import user_can_manage_event
-from app.models.application import Application
 from app.models.event import Event
+from app.models.event_subscription import EventSubscription
 from app.models.news import News
 from app.models.user import User
 
@@ -51,8 +51,10 @@ class NewsService:
         result = await self.db.scalars(
             select(News)
             .join(Event, Event.id == News.event_id)
-            .join(Application, Application.event_id == News.event_id)
-            .where(Application.user_id == user_id, News.is_global.is_(False))
+            .where(
+                Event.subscriptions.any(EventSubscription.user_id == user_id),
+                News.is_global.is_(False),
+            )
             .order_by(Event.starts_at.desc(), Event.id.desc(), News.id.desc())
             .offset(offset)
             .limit(limit)

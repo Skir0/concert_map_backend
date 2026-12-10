@@ -2,10 +2,15 @@ import logging
 import time
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Response
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
+from app.core.dependencies import get_current_user
+from app.models.event import Event
+from app.models.event_subscription import EventSubscription
+from app.models.user import User
 from app.schemas.db_event import (
     CityCount,
     FrontendEventResponse,
@@ -287,3 +292,60 @@ async def get_event_news(
         raise HTTPException(status_code=404, detail="Event not found")
 
     return event_news
+
+
+@router.get("/{event_id}/subscription")
+async def get_event_subscription_status(
+    event_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    event = await db.get(Event, event_id)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    subscription = await db.scalar(
+        select(EventSubscription).where(
+            EventSubscription.event_id == event_id,
+            EventSubscription.user_id == user.id,
+        )
+    )
+    return {"subscribed": subscription is not None}
+
+
+@router.post("/{event_id}/subscription", status_code=status.HTTP_201_CREATED)
+async def subscribe_to_event(
+    event_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    event = await db.get(Event, event_id)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    subscription = await db.scalar(
+        select(EventSubscription).where(
+            EventSubscription.event_id == event_id,
+            EventSubscription.user_id == user.id,
+        )
+    )
+    if subscription is None:
+        db.add(EventSubscription(event_id=event_id, user_id=user.id))
+        await db.commit()
+    return {"subscribed": True}
+
+
+@router.delete("/{event_id}/subscription", status_code=status.HTTP_204_NO_CONTENT)
+async def unsubscribe_from_event(
+    event_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    subscription = await db.scalar(
+        select(EventSubscription).where(
+            EventSubscription.event_id == event_id,
+            EventSubscription.user_id == user.id,
+        )
+    )
+    if subscription is not None:
+        await db.delete(subscription)
+        await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

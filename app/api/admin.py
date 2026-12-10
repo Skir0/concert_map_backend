@@ -111,7 +111,11 @@ async def delete_global_news(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        await NewsService(db).delete(news_id)
+        service = NewsService(db)
+        news = await service.get(news_id)
+        if not news.is_global:
+            raise HTTPException(status_code=400, detail="Only global news can be deleted here")
+        await service.delete(news_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return None

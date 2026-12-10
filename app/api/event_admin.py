@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/event-admin", tags=["Event Admin"])
 @router.get("/events", response_model=list[EventResponse])
 async def list_managed_events(
     created_by_current: bool = Query(default=False),
-    user: User = Depends(require_any_role("admin")),
+    user: User = Depends(require_any_role("admin", "event-admin")),
     db=Depends(get_db),
 ):
     service = EventAdminService(db)
@@ -26,7 +26,7 @@ async def list_managed_events(
 @router.post("/events", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
 async def create_managed_event(
     data: EventAdminCreate,
-    user: User = Depends(require_any_role("admin")),
+    user: User = Depends(require_any_role("admin", "event-admin")),
     db=Depends(get_db),
 ):
     service = EventAdminService(db)
@@ -40,7 +40,7 @@ async def create_managed_event(
 async def update_managed_event(
     event_id: int,
     data: EventAdminUpdate,
-    user: User = Depends(require_any_role("admin")),
+    user: User = Depends(require_any_role("admin", "event-admin")),
     db=Depends(get_db),
 ):
     if not await user_can_manage_event(user, event_id, db):
@@ -52,7 +52,7 @@ async def update_managed_event(
 @router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_managed_event(
     event_id: int,
-    user: User = Depends(require_any_role("admin")),
+    user: User = Depends(require_any_role("admin", "event-admin")),
     db=Depends(get_db),
 ):
     if not await user_can_manage_event(user, event_id, db):
@@ -70,7 +70,7 @@ async def delete_managed_event(
 async def create_event_news(
     event_id: int,
     data: NewsCreate,
-    user: User = Depends(require_any_role("admin")),
+    user: User = Depends(require_any_role("admin", "event-admin")),
     db=Depends(get_db),
 ):
     if data.is_global:
@@ -93,7 +93,7 @@ async def update_event_news(
     event_id: int,
     news_id: int,
     data: NewsUpdate,
-    user: User = Depends(require_any_role("admin")),
+    user: User = Depends(require_any_role("admin", "event-admin")),
     db=Depends(get_db),
 ):
     if not await user_can_manage_event(user, event_id, db):
@@ -118,7 +118,7 @@ async def update_event_news(
 async def delete_event_news(
     event_id: int,
     news_id: int,
-    user: User = Depends(require_any_role("admin")),
+    user: User = Depends(require_any_role("admin", "event-admin")),
     db=Depends(get_db),
 ):
     if not await user_can_manage_event(user, event_id, db):
@@ -135,7 +135,7 @@ async def delete_event_news(
 @router.get("/events/{event_id}/news", response_model=list[NewsResponse])
 async def list_event_news_for_admin(
     event_id: int,
-    user: User = Depends(require_any_role("admin")),
+    user: User = Depends(require_any_role("admin", "event-admin")),
     db=Depends(get_db),
 ):
     try:
@@ -150,7 +150,7 @@ async def list_event_news_for_admin(
 async def get_event_news_for_admin(
     event_id: int,
     news_id: int,
-    user: User = Depends(require_any_role("admin")),
+    user: User = Depends(require_any_role("admin", "event-admin")),
     db=Depends(get_db),
 ):
     try:

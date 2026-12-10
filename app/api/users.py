@@ -12,6 +12,7 @@ from app.models.event import Event
 from app.models.event_submission import EventSubmission
 from app.models.group import Group
 from app.models.news import News
+from app.models.event_subscription import EventSubscription
 from app.models.user import User
 from app.schemas.db_event import EventResponse
 from app.schemas.event_submission import EventSubmissionCreate, EventSubmissionCreateResponse, EventSubmissionRead
@@ -64,10 +65,10 @@ async def list_my_events(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Концерты, на которые у текущего пользователя есть заявка."""
+    """Концерты, на которые подписан текущий пользователь."""
     result = await db.scalars(
         select(Event)
-        .where(Event.applications.any(Application.user_id == user.id))
+        .where(Event.subscriptions.any(EventSubscription.user_id == user.id))
         .order_by(Event.starts_at, Event.id)
         .offset(skip)
         .limit(limit)
@@ -83,13 +84,16 @@ async def list_my_news(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Новости событий, на которые у текущего пользователя есть заявка."""
+    """Новости событий, на которые подписан текущий пользователь."""
     if event_id is not None:
         result = await db.scalars(
             select(News)
             .join(Event, Event.id == News.event_id)
-            .join(Application, Application.event_id == News.event_id)
-            .where(Application.user_id == user.id, Event.id == event_id, News.is_global.is_(False))
+            .where(
+                Event.subscriptions.any(EventSubscription.user_id == user.id),
+                Event.id == event_id,
+                News.is_global.is_(False),
+            )
             .order_by(Event.starts_at.desc(), Event.id.desc(), News.id.desc())
             .offset(skip)
             .limit(limit)

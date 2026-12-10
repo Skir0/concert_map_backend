@@ -183,6 +183,16 @@ async def test_admin_can_publish_global_news_and_users_can_see_it(news_admin_use
         assert stored is not None
         assert stored.is_global is True
 
+    response = await client.delete(
+        f"/api/admin/news/{news['id']}",
+        headers=auth_headers(ids["admin"]),
+    )
+    assert response.status_code == 204
+
+    response = await client.get("/api/news/global", headers=auth_headers(ids["regular"]))
+    assert response.status_code == 200
+    assert response.json() == []
+
 
 @pytest.mark.asyncio
 async def test_admin_has_crud_for_event_news(news_admin_users):

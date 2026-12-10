@@ -4,6 +4,7 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyCookie
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -46,7 +47,11 @@ async def get_user_from_token(token: str | None, db: AsyncSession) -> User:
         logger.warning("Authentication cookie rejected: invalid or expired token")
         raise unauthorized from exc
 
-    user = await db.get(User, user_id)
+    user = await db.scalar(
+        select(User)
+        .options(selectinload(User.roles))
+        .where(User.id == user_id)
+    )
     if user is None or not user.email or not user.password_hash:
         logger.warning("Authentication cookie rejected: user unavailable")
         raise unauthorized

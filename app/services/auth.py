@@ -5,6 +5,7 @@ import jwt
 from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -60,12 +61,21 @@ async def register_user(db: AsyncSession, data: RegisterRequest) -> User | None:
         logger.warning("Registration rejected: email already registered")
     else:
         logger.info("User %s registered", user.id)
+        user = await db.scalar(
+            select(User)
+            .options(selectinload(User.roles))
+            .where(User.id == user.id)
+        )
     return user
 
 
 async def authenticate_user(db: AsyncSession, email: str, password: str) -> User | None:
     logger.debug("Authenticating user")
-    user = await db.scalar(select(User).where(User.email == email))
+    user = await db.scalar(
+        select(User)
+        .options(selectinload(User.roles))
+        .where(User.email == email)
+    )
     stored_hash = user.password_hash if user and user.password_hash else DUMMY_PASSWORD_HASH
     valid = await run_in_threadpool(password_hasher.verify, password, stored_hash)
     if not valid or user is None or not user.password_hash:
