@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import user_can_manage_event
 from app.models.event import Event
-from app.models.event_subscription import EventSubscription
 from app.models.news import News
 from app.models.user import User
+from app.models.application import Application
 
 
 class NewsService:
@@ -52,7 +52,10 @@ class NewsService:
             select(News)
             .join(Event, Event.id == News.event_id)
             .where(
-                Event.subscriptions.any(EventSubscription.user_id == user_id),
+                Event.applications.any(and_(
+                    Application.user_id == user_id,
+                    Application.group_id.is_(None),
+                )),
                 News.is_global.is_(False),
             )
             .order_by(Event.starts_at.desc(), Event.id.desc(), News.id.desc())

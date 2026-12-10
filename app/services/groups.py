@@ -1,7 +1,6 @@
 import logging
 
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Application, Event, Group
@@ -92,15 +91,25 @@ class GroupService:
         return group, application
 
     async def _add_member(self, group: Group, user_id: int) -> Application:
-        application = await self.db.scalar(
-            insert(Application)
-            .values(event_id=group.event_id, group_id=group.id, user_id=user_id)
-            .on_conflict_do_nothing(constraint="uq_applications_event_user")
-            .returning(Application)
+        existing = await self.db.scalar(
+            select(Application).where(
+                Application.event_id == group.event_id,
+                Application.user_id == user_id,
+            )
         )
-        if application is None:
-            logger.warning("Duplicate membership: user=%s event=%s", user_id, group.event_id)
-            raise MembershipConflict("User already has an application for this event")
+        if existing is not None:
+            if existing.group_id is not None:
+                logger.warning("Duplicate membership: user=%s event=%s", user_id, group.event_id)
+                raise MembershipConflict("User already has an application for this event")
+            existing.group_id = group.id
+            application = existing
+        else:
+            application = Application(
+                event_id=group.event_id,
+                group_id=group.id,
+                user_id=user_id,
+            )
+            self.db.add(application)
 
         group.current_people_count += 1
         await self.db.flush()

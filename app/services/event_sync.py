@@ -101,7 +101,7 @@ class EventSyncService:
         events: list[TimepadEventPayload],
         city: str | None,
     ) -> None:
-        """Заполняет координаты по адресу, не меняя сам адрес при неудаче."""
+        """Заполняет координаты и сохраняет нормализованный адрес при успехе."""
         coordinates_by_query: dict[str, tuple[float, float] | None] = {}
         for event in events:
             location = event.location
@@ -112,7 +112,8 @@ class EventSyncService:
             if not address:
                 continue
 
-            query = self._geocoding_query(location.city, address, city)
+            street_address = extract_street_address(address)
+            query = self._geocoding_query(location.city, street_address, city)
             if query is None:
                 logger.info(
                     "Skipping geocoding for event %s: street and house "
@@ -157,17 +158,18 @@ class EventSyncService:
             coordinates = coordinates_by_query[query]
             if coordinates is not None:
                 location.coordinates = coordinates
+                # Persist the same minimized address that was used for geocoding.
+                location.address = street_address
 
     @staticmethod
     def _geocoding_query(
         location_city: str | None,
-        address: str,
+        street_address: str | None,
         sync_city: str | None,
     ) -> str | None:
-        city = normalize_city(location_city) or normalize_city(sync_city)
-        street_address = extract_street_address(address)
         if street_address is None:
             return None
+        city = normalize_city(location_city) or normalize_city(sync_city)
         return f"{city}, {street_address}" if city else street_address
 
     @staticmethod

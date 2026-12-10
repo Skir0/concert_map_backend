@@ -153,7 +153,7 @@ async def test_event_sync_geocodes_address_when_coordinates_are_missing():
         limit=1,
     )
     inserted = db.add.call_args.args[0]
-    assert inserted.place_name == "проспект Победителей, 20"
+    assert inserted.place_name == "Победителей, 20"
     assert inserted.latitude == 53.902
     assert inserted.longitude == 27.561
 
@@ -178,6 +178,34 @@ async def test_event_sync_keeps_address_when_geocoding_fails():
 
     inserted = db.add.call_args.args[0]
     assert inserted.place_name == "Неизвестный адрес"
+    assert inserted.latitude is None
+    assert inserted.longitude is None
+
+
+async def test_event_sync_keeps_original_address_when_no_coordinates_found():
+    db = AsyncMock(spec=AsyncSession)
+    geocoding = AsyncMock()
+    geocoding.search.return_value = []
+    service = EventSyncService(db, geocoding_service=geocoding)
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    event = {
+        "id": 13,
+        "name": "Concert",
+        "starts_at": start.isoformat(),
+        "location": {
+            "city": "Минск",
+            "address": "проспект Победителей, 20",
+        },
+    }
+    result = Mock()
+    result.scalars.return_value.all.return_value = []
+    db.execute.return_value = result
+
+    await service.sync_events([event], start, start, city="Минск")
+
+    geocoding.search.assert_awaited_once_with("Минск, Победителей, 20", limit=1)
+    inserted = db.add.call_args.args[0]
+    assert inserted.place_name == "проспект Победителей, 20"
     assert inserted.latitude is None
     assert inserted.longitude is None
 

@@ -1,7 +1,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +12,6 @@ from app.models.event import Event
 from app.models.event_submission import EventSubmission
 from app.models.group import Group
 from app.models.news import News
-from app.models.event_subscription import EventSubscription
 from app.models.user import User
 from app.schemas.db_event import EventResponse
 from app.schemas.event_submission import EventSubmissionCreate, EventSubmissionCreateResponse, EventSubmissionRead
@@ -68,7 +67,10 @@ async def list_my_events(
     """Концерты, на которые подписан текущий пользователь."""
     result = await db.scalars(
         select(Event)
-        .where(Event.subscriptions.any(EventSubscription.user_id == user.id))
+        .where(Event.applications.any(and_(
+            Application.user_id == user.id,
+            Application.group_id.is_(None),
+        )))
         .order_by(Event.starts_at, Event.id)
         .offset(skip)
         .limit(limit)
@@ -90,7 +92,10 @@ async def list_my_news(
             select(News)
             .join(Event, Event.id == News.event_id)
             .where(
-                Event.subscriptions.any(EventSubscription.user_id == user.id),
+                Event.applications.any(and_(
+                    Application.user_id == user.id,
+                    Application.group_id.is_(None),
+                )),
                 Event.id == event_id,
                 News.is_global.is_(False),
             )
