@@ -11,7 +11,6 @@ if TYPE_CHECKING:
     from app.models.application import Application
     from app.models.event import Event
     from app.models.event_submission import EventSubmission
-    from app.models.event_subscription import EventSubscription
     from app.models.news import News
     from app.models.rbac import Role, event_admin_events
     from app.models.user_experience_log import UserExperienceLog
@@ -35,10 +34,6 @@ class User(Base):
 
     applications: Mapped[list[Application]] = relationship(
         back_populates="user"
-    )
-    event_subscriptions: Mapped[list[EventSubscription]] = relationship(
-        back_populates="user",
-        cascade="all, delete-orphan",
     )
     event_submissions: Mapped[list[EventSubmission]] = relationship(
         back_populates="user",

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app.main import app
-from app.models import Application, Event, EventSubscription, Group, News
+from app.models import Application, Event, Group, News
 from app.services.auth import COOKIE_NAME, create_access_token
 
 
@@ -72,28 +72,12 @@ async def test_profile_lists_use_only_current_users_applications(registered_data
             Application(user_id=2, event_id=1, group_id=own_group.id),
             Application(user_id=2, event_id=2, group_id=other_group.id),
             Application(user_id=3, event_id=2, group_id=None),
-            EventSubscription(user_id=1, event_id=1),
-            EventSubscription(user_id=2, event_id=1),
-            EventSubscription(user_id=2, event_id=2),
-            EventSubscription(user_id=3, event_id=2),
         ])
 
     # A supplied user_id must not override the authenticated identity.
     response = await client.get("/api/users/me/events?user_id=2", headers=auth_headers(1))
     assert response.status_code == 200
-    assert [item["id"] for item in response.json()] == [1]
-    assert response.json() == [{
-        "id": 1,
-        "timepad_id": 101,
-        "artist_name": None,
-        "title": "Concert 1",
-        "starts_at": "2020-01-01T00:00:00Z",
-        "place_name": None,
-        "city": None,
-        "latitude": None,
-        "longitude": None,
-        "event_url": None,
-    }]
+    assert response.json() == []
     response = await client.get("/api/users/me/groups?user_id=2", headers=auth_headers(1))
     assert response.status_code == 200
     assert [item["id"] for item in response.json()] == [own_group.id]
@@ -119,15 +103,12 @@ async def test_profile_lists_order_and_pagination(registered_database_client):
             session.add(Group(id=event_id, event_id=event_id, current_people_count=1))
         await session.flush()
         session.add_all([
-            Application(user_id=1, event_id=event_id, group_id=event_id)
-            for event_id in (1, 2, 3)
-        ])
-        session.add_all([
-            EventSubscription(user_id=1, event_id=event_id)
-            for event_id in (1, 2, 3)
+            Application(user_id=1, event_id=1, group_id=1),
+            Application(user_id=1, event_id=2, group_id=None),
+            Application(user_id=1, event_id=3, group_id=None),
         ])
 
-    for resource, expected_ids in (("events", [2, 3, 1]), ("groups", [1, 2, 3])):
+    for resource, expected_ids in (("events", [2, 3]), ("groups", [1])):
         response = await client.get(f"/api/users/me/{resource}", headers=auth_headers(1))
         assert response.status_code == 200
         assert [item["id"] for item in response.json()] == expected_ids
@@ -166,8 +147,6 @@ async def test_my_news_uses_current_users_applications_and_sorts_by_event_date(
             Application(user_id=1, event_id=1),
             Application(user_id=1, event_id=2),
             Application(user_id=2, event_id=1),
-            EventSubscription(user_id=1, event_id=1),
-            EventSubscription(user_id=1, event_id=2),
         ])
 
     response = await client.get("/api/users/me/news", headers=auth_headers(1))

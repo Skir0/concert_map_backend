@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
 from app.core.dependencies import get_current_user
+from app.models.application import Application
 from app.models.event import Event
-from app.models.event_subscription import EventSubscription
 from app.models.user import User
 from app.schemas.db_event import (
     CityCount,
@@ -304,9 +304,9 @@ async def get_event_subscription_status(
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
     subscription = await db.scalar(
-        select(EventSubscription).where(
-            EventSubscription.event_id == event_id,
-            EventSubscription.user_id == user.id,
+        select(Application).where(
+            Application.event_id == event_id,
+            Application.user_id == user.id,
         )
     )
     return {"subscribed": subscription is not None}
@@ -322,13 +322,13 @@ async def subscribe_to_event(
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
     subscription = await db.scalar(
-        select(EventSubscription).where(
-            EventSubscription.event_id == event_id,
-            EventSubscription.user_id == user.id,
+        select(Application).where(
+            Application.event_id == event_id,
+            Application.user_id == user.id,
         )
     )
     if subscription is None:
-        db.add(EventSubscription(event_id=event_id, user_id=user.id))
+        db.add(Application(event_id=event_id, user_id=user.id, group_id=None))
         await db.commit()
     return {"subscribed": True}
 
@@ -340,9 +340,10 @@ async def unsubscribe_from_event(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     subscription = await db.scalar(
-        select(EventSubscription).where(
-            EventSubscription.event_id == event_id,
-            EventSubscription.user_id == user.id,
+        select(Application).where(
+            Application.event_id == event_id,
+            Application.user_id == user.id,
+            Application.group_id.is_(None),
         )
     )
     if subscription is not None:
