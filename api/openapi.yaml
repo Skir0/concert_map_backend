@@ -1,15 +1,13 @@
 openapi: 3.1.0
 info:
   title: ConcertMap API
-  description: 'REST API сервиса ConcertMap: события, группы, заявки, пользователи,
-    новости, модерация, поддержка и синхронизация с Timepad. Аутентификация — HttpOnly-cookie
-    `users_access_token` (JWT, HS256), которую устанавливает `POST /api/auth/login`.
-    REST-маркеры чтения доступны под `/api/support/chats/{chat_id}/read` и
-    `/api/support/admin/chats/{chat_id}/read`. WebSocket endpoints `/ws/support` и
-    `/ws/notifications` описаны в `docs/support.md`, поскольку OpenAPI 3.1 не
-    является частью контракта этих handshake-интерфейсов. Ошибки — `{"detail":"..."}`
-    (FastAPI), HTTP 422 — ошибки валидации. Спецификация сгенерирована из приложения
-    (`GET /openapi.json`); при изменении маршрутов файл перегенерируется.'
+  description: 'REST API сервиса ConcertMap: события, группы, заявки, пользователи, новости, модерация,
+    поддержка и синхронизация с Timepad. Аутентификация — HttpOnly-cookie `users_access_token` (JWT, HS256),
+    которую устанавливает `POST /api/auth/login`. REST-маркеры чтения доступны под `/api/support/chats/{chat_id}/read`
+    и `/api/support/admin/chats/{chat_id}/read`. WebSocket endpoints `/ws/support` и `/ws/notifications`
+    описаны в `docs/support.md`, поскольку OpenAPI 3.1 не является частью контракта этих handshake-интерфейсов.
+    Ошибки — `{"detail":"..."}` (FastAPI), HTTP 422 — ошибки валидации. Спецификация сгенерирована из
+    приложения (`GET /openapi.json`); при изменении маршрутов файл перегенерируется.'
   version: 1.0.0
 paths:
   /api/timepad/events/:
@@ -341,6 +339,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/preferences/language:
+    get:
+      tags:
+      - Preferences
+      summary: Get Language Preference
+      operationId: get_language_preference_api_preferences_language_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Get Language Preference Api Preferences Language Get
+    put:
+      tags:
+      - Preferences
+      summary: Set Language Preference
+      operationId: set_language_preference_api_preferences_language_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LanguagePreference'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Set Language Preference Api Preferences Language Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/auth/register:
     post:
       tags:
@@ -440,6 +481,8 @@ paths:
       responses:
         '204':
           description: Successful Response
+      security:
+      - APIKeyCookie: []
   /api/users/me/avatar:
     put:
       tags:
@@ -635,6 +678,8 @@ paths:
       - DB Groups
       summary: List Groups
       operationId: list_groups_api_db_groups__get
+      security:
+      - APIKeyCookie: []
       parameters:
       - name: event_id
         in: query
@@ -664,6 +709,8 @@ paths:
       - DB Groups
       summary: Get Telegram Group Info
       operationId: get_telegram_group_info_api_db_groups__group_id__telegram_info_get
+      security:
+      - APIKeyCookie: []
       parameters:
       - name: group_id
         in: path
@@ -777,7 +824,7 @@ paths:
       tags:
       - Users
       summary: List My Events
-      description: Концерты, на которые у текущего пользователя есть заявка.
+      description: Концерты, на которые подписан текущий пользователь.
       operationId: list_my_events_api_users_me_events_get
       security:
       - APIKeyCookie: []
@@ -820,7 +867,7 @@ paths:
       tags:
       - Users
       summary: List My News
-      description: Новости событий, на которые у текущего пользователя есть заявка.
+      description: Новости событий, на которые подписан текущий пользователь.
       operationId: list_my_news_api_users_me_news_get
       security:
       - APIKeyCookie: []
@@ -1042,8 +1089,7 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EventSubmissionRead'
-                title: Response List My Event Submissions Api Users Me Event Submissions
-                  Get
+                title: Response List My Event Submissions Api Users Me Event Submissions Get
         '422':
           description: Validation Error
           content:
@@ -1503,8 +1549,7 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EventSubmissionAdminRead'
-                title: Response List Event Submissions Api Admin Event Submissions
-                  Get
+                title: Response List Event Submissions Api Admin Event Submissions Get
         '422':
           description: Validation Error
           content:
@@ -2082,24 +2127,140 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/events/{event_id}/subscription:
+    get:
+      tags:
+      - Frontend Events
+      summary: Get Event Subscription Status
+      operationId: get_event_subscription_status_api_events__event_id__subscription_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Frontend Events
+      summary: Subscribe To Event
+      operationId: subscribe_to_event_api_events__event_id__subscription_post
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Frontend Events
+      summary: Unsubscribe From Event
+      operationId: unsubscribe_from_event_api_events__event_id__subscription_delete
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Event Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/event-admin/events:
     get:
       tags:
       - Event Admin
       summary: List Managed Events
       operationId: list_managed_events_api_event_admin_events_get
+      security:
+      - APIKeyCookie: []
+      parameters:
+      - name: created_by_current
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Created By Current
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
+                type: array
                 items:
                   $ref: '#/components/schemas/EventResponse'
-                type: array
                 title: Response List Managed Events Api Event Admin Events Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Event Admin
+      summary: Create Managed Event
+      operationId: create_managed_event_api_event_admin_events_post
       security:
       - APIKeyCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventAdminCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/event-admin/events/{event_id}:
     patch:
       tags:
@@ -2214,8 +2375,7 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/NewsResponse'
-                title: Response List Event News For Admin Api Event Admin Events  Event
-                  Id  News Get
+                title: Response List Event News For Admin Api Event Admin Events  Event Id  News Get
         '422':
           description: Validation Error
           content:
@@ -2353,8 +2513,7 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EventSubmissionAdminRead'
-                title: Response List Pending Submissions Api Internal Telegram Event
-                  Submissions Get
+                title: Response List Pending Submissions Api Internal Telegram Event Submissions Get
         '422':
           description: Validation Error
           content:
@@ -3363,6 +3522,52 @@ components:
       - current_password
       - new_email
       title: EmailChangeRequest
+    EventAdminCreate:
+      properties:
+        title:
+          type: string
+          minLength: 1
+          title: Title
+        artist_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Artist Name
+        place_name:
+          type: string
+          minLength: 1
+          title: Place Name
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: City
+        event_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Url
+        starts_at:
+          type: string
+          format: date-time
+          title: Starts At
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - place_name
+      - starts_at
+      title: EventAdminCreate
     EventAdminUpdate:
       properties:
         title:
@@ -3982,6 +4187,19 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    LanguagePreference:
+      properties:
+        language:
+          type: string
+          enum:
+          - ru
+          - be
+          - en
+          title: Language
+      type: object
+      required:
+      - language
+      title: LanguagePreference
     LoginRequest:
       properties:
         email:
@@ -4158,6 +4376,19 @@ components:
       - age
       - city
       title: RegisterRequest
+    RoleResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+      type: object
+      required:
+      - id
+      - name
+      title: RoleResponse
     SearchItem:
       properties:
         type:
@@ -4520,6 +4751,11 @@ components:
           - type: string
           - type: 'null'
           title: Avatar Url
+        roles:
+          items:
+            $ref: '#/components/schemas/RoleResponse'
+          type: array
+          title: Roles
       type: object
       required:
       - id

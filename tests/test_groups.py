@@ -171,3 +171,29 @@ async def test_join_cannot_impersonate_user_from_body(registered_database_client
     assert response.json()["application"]["user_id"] == 2
     async with sessions() as session:
         assert list(await session.scalars(select(Application.user_id).order_by(Application.user_id))) == [1, 2]
+
+
+@pytest.mark.asyncio
+async def test_invite_link_is_visible_only_to_members_and_admins(registered_database_client):
+    """OWASP A01/API3: the Telegram invite link must not bypass join_group."""
+    client, sessions = registered_database_client
+    group_id = (await create(client, 1, max_people_count=2)).json()["group"]["id"]
+    invite = "https://t.me/+group-1-invite"
+
+    def invite_for(response):
+        assert response.status_code == 200
+        return {item["id"]: item["telegram_invite_url"] for item in response.json()}[group_id]
+
+    # Anonymous visitor and a user who has not joined do not see the link.
+    assert invite_for(await client.get("/api/db/groups/?event_id=1")) is None
+    assert invite_for(await client.get("/api/db/groups/?event_id=1", headers=auth_headers(2))) is None
+    # The member sees it.
+    assert invite_for(await client.get("/api/db/groups/?event_id=1", headers=auth_headers(1))) == invite
+    # After joining through the API the link becomes visible.
+    joined = await client.post(f"/api/db/groups/{group_id}/applications", headers=auth_headers(2))
+    assert joined.status_code == 201
+    assert joined.json()["group"]["telegram_invite_url"] == invite
+    assert invite_for(await client.get("/api/db/groups/?event_id=1", headers=auth_headers(2))) == invite
+    # The group is now full, and user 3 still cannot obtain the link.
+    assert (await client.post(f"/api/db/groups/{group_id}/applications", headers=auth_headers(3))).status_code == 409
+    assert invite_for(await client.get("/api/db/groups/?event_id=1", headers=auth_headers(3))) is None

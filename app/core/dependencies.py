@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.db.database import get_db
 from app.models.user import User
 from app.models.rbac import Permission, Role, event_admin_events, role_permissions, user_roles
-from app.services.auth import COOKIE_NAME, JWT_ALGORITHM
+from app.services.auth import COOKIE_NAME, JWT_ALGORITHM, JWT_ISSUER
 
 
 cookie_scheme = APIKeyCookie(name=COOKIE_NAME, auto_error=False)
@@ -25,6 +25,19 @@ async def get_current_user(
     return await get_user_from_token(token, db)
 
 
+async def get_optional_user(
+    token: str | None = Depends(cookie_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> User | None:
+    """Current user for public endpoints: None for anonymous or invalid sessions."""
+    if not token:
+        return None
+    try:
+        return await get_user_from_token(token, db)
+    except HTTPException:
+        return None
+
+
 async def get_user_from_token(token: str | None, db: AsyncSession) -> User:
     unauthorized = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
     if not token:
@@ -35,7 +48,8 @@ async def get_user_from_token(token: str | None, db: AsyncSession) -> User:
             token,
             settings.jwt_secret_key.get_secret_value(),
             algorithms=[JWT_ALGORITHM],
-            options={"require": ["sub", "exp"]},
+            issuer=JWT_ISSUER,
+            options={"require": ["sub", "exp", "iss"]},
         )
         subject = payload["sub"]
         if not isinstance(subject, str) or not subject.isascii() or not subject.isdecimal():
@@ -56,9 +70,11 @@ async def get_user_from_token(token: str | None, db: AsyncSession) -> User:
         logger.warning("Authentication cookie rejected: user unavailable")
         raise unauthorized
     if not user.virify:
+        logger.warning("Access denied: user_id=%s has not confirmed email", user.id)
         raise HTTPException(status_code=403, detail="Confirm your email first")
     version = payload.get("auth_version", 0)
     if type(version) is not int or version != user.auth_version:
+        logger.warning("Authentication cookie rejected: revoked token for user_id=%s", user.id)
         raise unauthorized
     return user
 
@@ -71,6 +87,10 @@ async def _user_has_any_role(db: AsyncSession, user_id: int, role_names: tuple[s
         .limit(1)
     )
     return role_id is not None
+
+
+async def user_is_admin(db: AsyncSession, user_id: int) -> bool:
+    return await _user_has_any_role(db, user_id, ("admin",))
 
 
 async def user_can_manage_event(user: User, event_id: int, db: AsyncSession) -> bool:
@@ -99,6 +119,9 @@ def require_permission(permission_code: str):
             .limit(1)
         )
         if permission is None:
+            logger.warning(
+                "Access denied: user_id=%s lacks permission %s", user.id, permission_code,
+            )
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
         return user
 
@@ -112,6 +135,9 @@ def require_any_role(*role_names: str):
 
     async def dependency(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> User:
         if not await _user_has_any_role(db, user.id, roles):
+            logger.warning(
+                "Access denied: user_id=%s lacks role %s", user.id, "|".join(sorted(roles)),
+            )
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient role")
         return user
 

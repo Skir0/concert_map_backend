@@ -51,8 +51,9 @@ async def get_events(
             "GET /api/timepad/events/ failed: HTTP %s",
             exc.response.status_code,
         )
+        # Do not pass the upstream status to the client (OWASP API10, A10).
         raise HTTPException(
-            status_code=exc.response.status_code,
+            status_code=502,
             detail="Timepad API returned an error",
         ) from exc
     except httpx.RequestError as exc:
@@ -100,8 +101,9 @@ async def get_event(
             event_id,
             exc.response.status_code,
         )
+        # Do not pass the upstream status to the client (OWASP API10, A10).
         raise HTTPException(
-            status_code=exc.response.status_code,
+            status_code=502,
             detail="Timepad API returned an error",
         ) from exc
     except httpx.RequestError as exc:

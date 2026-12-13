@@ -17,6 +17,14 @@ from app.schemas.auth import RegisterRequest
 
 COOKIE_NAME = "users_access_token"
 JWT_ALGORITHM = "HS256"
+# Issuer of access tokens; the server accepts only tokens with this "iss" (OWASP A07).
+JWT_ISSUER = "concertmap-backend"
+# Demo accounts from the seed migration 1a2b3c4d5e6f. Their passwords used to be
+# published in the repository, so outside test environments they never sign
+# in, whatever is stored in the database (OWASP A07, SEC-01).
+DEMO_ACCOUNT_EMAILS = frozenset(
+    {"admin@example.com", "user@example.com", "event-admin@example.com"}
+)
 password_hasher = PasswordHash.recommended()
 # Keep password verification work comparable for unknown and known emails.
 DUMMY_PASSWORD_HASH = password_hasher.hash("not-a-user-password")
@@ -29,6 +37,7 @@ def create_access_token(user_id: int, auth_version: int = 0) -> str:
     return jwt.encode(
         {
             "sub": str(user_id),
+            "iss": JWT_ISSUER,
             "auth_version": auth_version,
             "iat": now,
             "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
@@ -80,6 +89,11 @@ async def authenticate_user(db: AsyncSession, email: str, password: str) -> User
     valid = await run_in_threadpool(password_hasher.verify, password, stored_hash)
     if not valid or user is None or not user.password_hash:
         logger.warning("Authentication rejected: invalid credentials")
+        return None
+    if email.strip().lower() in DEMO_ACCOUNT_EMAILS and not settings.seed_test_users:
+        # Same response as a wrong password: the password was already verified,
+        # so the timing does not differ either.
+        logger.warning("Authentication rejected: demo account %s outside test environment", user.id)
         return None
     logger.info("User %s authenticated", user.id)
     return user

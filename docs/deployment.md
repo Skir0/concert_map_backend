@@ -64,7 +64,7 @@ docker compose down -v
 
 | Сервис | Образ | Порт | Данные |
 | ------ | ----- | ---- | ------ |
-| `postgres` | [`postgres:16`](https://github.com/docker-library/postgres/blob/master/16/bookworm/Dockerfile) | `POSTGRES_PORT:5432` | том `postgres_data` |
+| `postgres` | сборка из `deploy/postgres/Dockerfile` (`postgres:16` + обновления безопасности Debian, без `gosu`, работает от пользователя `postgres`) | `127.0.0.1:POSTGRES_PORT:5432` | том `postgres_data` |
 | `backend` | сборка из `Dockerfile` | `BACKEND_PORT:8000` | без тома |
 | `frontend` | сборка из `concert_map_frontend/Dockerfile` | `FRONTEND_PORT:80` | без тома |
 | `telegram_bot` | сборка из `concert_map_telegram_bot/Dockerfile` | только внутренняя сеть, `8100` | том `telegram_session_data` |
@@ -79,18 +79,25 @@ HTTP-сервис доступен backend по `http://telegram_bot:8100`; то
 перезапуска не нужно.
 
 После применения миграций на чистой базе автоматически добавляются демо-данные
-для разработки: три пользователя, два события, две группы, заявки, связь
-event-admin с событиями, предложение события и записи опыта/синхронизации.
-Seed-миграция выполняется один раз для конкретной базы и пропускается, если
-демо-пользователи уже существуют. Данные для входа:
+для разработки: события, группы, заявки, связь event-admin с событиями,
+предложение события и записи опыта/синхронизации. Демо-аккаунты
+(`admin@example.com`, `user@example.com`, `event-admin@example.com`) создаются
+**без пароля** и войти в них нельзя (замечание SEC-01,
+[`security/owasp-review.md`](security/owasp-review.md)).
 
-| Email | Пароль | Роль |
+Тестовые пользователи для автотестов доступа создаются только в тестовом
+окружении: задайте в `deploy/.env` `SEED_TEST_USERS=true` и `TEST_PASSWORD`
+(не короче 12 символов, в репозиторий не попадает). При старте контейнера
+скрипт `scripts/seed_test_users.py` назначит пароль из `TEST_PASSWORD`:
+
+| Email | Роль | Назначение |
 | --- | --- | --- |
-| `admin@example.com` | `admin1234` | `admin` |
-| `user@example.com` | `user1234` | `user` |
-| `event-admin@example.com` | `eventadmin1234` | `event-admin` |
+| `user@example.com` | `user` | студент А |
+| `user-b@example.com` | `user` | студент Б |
+| `event-admin@example.com` | `user`, `event-admin` | event-admin |
+| `admin@example.com` | `admin` | администратор |
 
-Это тестовые учётные записи — не используйте их в рабочей среде.
+На стенде выпуска `SEED_TEST_USERS` не задаётся.
 
 Event-admin управляет новостями только закреплённых событий, admin имеет
 глобальный доступ, а обычный user может только читать новости доступных ему
@@ -111,7 +118,7 @@ curl -X POST http://localhost:8000/api/event-admin/events/1/news \
 | Переменная | Обязательна | Назначение |
 | ---------- | :---------: | ---------- |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | да | База и учётная запись PostgreSQL |
-| `POSTGRES_PORT` | нет | Порт PostgreSQL на хосте, по умолчанию `5432` |
+| `POSTGRES_PORT` | нет | Порт PostgreSQL на хосте, по умолчанию `5432`; публикуется только на `127.0.0.1` |
 | `BACKEND_PORT` | нет | Порт backend на хосте, по умолчанию `8000` |
 | `FRONTEND_PORT` | нет | Порт frontend на хосте, по умолчанию `8080` |
 | `VITE_API_BASE_URL` | нет | URL API, доступный браузеру; по умолчанию `http://localhost:8000` |
@@ -127,6 +134,8 @@ curl -X POST http://localhost:8000/api/event-admin/events/1/news \
 | `BASE_URL` | нет | Базовый адрес для ссылок в письмах, по умолчанию `http://localhost:8000` |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | для писем | Учётная запись SMTP (Gmail, SSL `smtp.gmail.com:465`) |
 | `ADMIN_EMAIL` | нет | Email существующего пользователя, которому при старте выдаётся роль `admin` |
+| `ENABLE_API_DOCS` | нет | `true` открывает `/docs`, `/redoc`, `/openapi.json` и `/support-test`; по умолчанию `false`, на стенде выпуска не включать |
+| `SEED_TEST_USERS`, `TEST_PASSWORD` | только тест | `true` создаёт тестовых пользователей с паролем `TEST_PASSWORD` (≥ 12 символов); на стенде выпуска не задаются |
 | `TELEGRAM_GROUP_SERVICE_URL`, `TELEGRAM_GROUP_SERVICE_TOKEN` | для групп | Внутренний адрес Telegram-бота (`http://telegram_bot:8100`) и общий с ботом токен |
 | `BOT_TOKEN`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `BOT_USERNAME` | да | Учётные данные бота и Telethon-пользователя |
 | `TELEGRAM_ADMIN_IDS`, `TELEGRAM_MODERATION_TOKEN` | для модерации | Telegram ID администраторов и общий с ботом токен модерации |

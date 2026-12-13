@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -16,6 +17,8 @@ from app.models.support import SupportChat, SupportChatStatus, SupportMessage, S
 from app.models.user import User
 from app.schemas.support import ChatCreate
 from app.services.support_crypto import encrypt_message
+
+logger = logging.getLogger(__name__)
 
 
 ALLOWED_STATUS_TRANSITIONS: dict[SupportChatStatus, set[SupportChatStatus]] = {
@@ -69,6 +72,7 @@ async def get_chat_for_access(
     if chat is None:
         raise HTTPException(status_code=404, detail="Support chat not found")
     if chat.user_id != user.id and not await is_admin(db, user.id):
+        logger.warning("Access denied: user_id=%s to support chat %s", user.id, chat_id)
         raise HTTPException(status_code=403, detail="Access denied for this chat")
     return chat
 

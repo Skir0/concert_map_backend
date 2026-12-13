@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     support_message_encryption_key: SecretStr | None = None
     access_token_expire_minutes: int = Field(default=60, gt=0)
     auth_cookie_secure: bool = True
+    # Swagger UI, ReDoc, /openapi.json and the /support-test page. Closed by
+    # default (OWASP API9); enable only for local development.
+    enable_api_docs: bool = False
+    # Test environments only: scripts/seed_test_users.py creates test users, and
+    # the demo accounts (DEMO_ACCOUNT_EMAILS) may sign in (OWASP A07, SEC-01).
+    seed_test_users: bool = False
     base_url: str = "http://localhost:8000"
     avatar_storage_dir: str = "data/avatars"
     avatar_base_url: str | None = None

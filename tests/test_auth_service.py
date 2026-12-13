@@ -48,13 +48,32 @@ async def test_authenticate_user(exists, has_hash, password, accepted, caplog):
     db = AsyncMock(spec=AsyncSession)
     db.scalar.return_value = user
 
-    result = await auth.authenticate_user(db, "user@example.com", password)
+    result = await auth.authenticate_user(db, "student@example.org", password)
 
     assert result is (user if accepted else None)
     db.commit.assert_not_awaited()
-    assert "user@example.com" not in caplog.text
+    assert "student@example.org" not in caplog.text
     assert "correct-password" not in caplog.text
     assert "wrong-password" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("email", sorted(auth.DEMO_ACCOUNT_EMAILS) + ["ADMIN@example.com "])
+@pytest.mark.parametrize("test_environment", [False, True])
+async def test_demo_accounts_sign_in_only_in_test_environment(
+    email, test_environment, monkeypatch, caplog,
+):
+    """SEC-01: a demo account never signs in outside test environments, even
+    if a password was set for it in the database."""
+    monkeypatch.setattr(settings, "seed_test_users", test_environment)
+    user = User(id=2, password_hash=auth.password_hasher.hash("admin1234"))
+    db = AsyncMock(spec=AsyncSession)
+    db.scalar.return_value = user
+
+    result = await auth.authenticate_user(db, email, "admin1234")
+
+    assert result is (user if test_environment else None)
+    assert "admin1234" not in caplog.text
 
 
 @pytest.mark.parametrize("user_id", [1, 2147483647])

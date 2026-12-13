@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.models.user import User
@@ -70,7 +71,12 @@ async def replace_avatar(db: AsyncSession, user_id: int, data: bytes | None) -> 
             raise HTTPException(503, "Avatar storage unavailable") from exc
     try:
         # Refresh the identity map: authentication may have loaded an old key.
-        user = await db.scalar(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))
+        # Roles are loaded too: the response (UserResponse) includes them, and a lazy
+        # load after the request would fail with 500 (OWASP A10).
+        user = await db.scalar(
+            select(User).options(selectinload(User.roles)).where(User.id == user_id)
+            .with_for_update().execution_options(populate_existing=True)
+        )
         if user is None:
             raise HTTPException(404, "User not found")
         old_key = user.avatar_key
