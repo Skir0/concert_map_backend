@@ -20,6 +20,14 @@ from app.main import app
 from app.models import Event
 from app.services.telegram_groups import TelegramGroupResult
 from app.services.email_verification import serializer
+from app.services.login_limiter import login_limiter
+
+
+@pytest.fixture(autouse=True)
+def reset_login_limiter():
+    login_limiter.reset()
+    yield
+    login_limiter.reset()
 
 
 @pytest.fixture

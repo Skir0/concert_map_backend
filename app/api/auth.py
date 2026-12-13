@@ -1,17 +1,21 @@
+import logging
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from itsdangerous import BadSignature, SignatureExpired
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, get_optional_user
 from app.db.database import get_db
 from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest, UserResponse
 from app.services.auth import COOKIE_NAME, authenticate_user, create_access_token, register_user
 from app.services.email_verification import send_verification_email, serializer
+from app.services.login_limiter import login_limiter
 
 
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
+logger = logging.getLogger("app.auth")
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -22,7 +26,11 @@ async def register(
 ):
     user = await register_user(db, data)
     if user is None:
+        # Re-registration checks the password, so it shares the sign-in limit.
+        login_limiter.check(data.email)
         user = await authenticate_user(db, data.email, data.password)
+        if user is None:
+            login_limiter.record_failure(data.email)
         if user is None or user.virify:
             raise HTTPException(status_code=409, detail="Email already registered")
     background_tasks.add_task(send_verification_email, user)
@@ -50,9 +58,12 @@ async def verify_email(token: str, db: AsyncSession = Depends(get_db)):
 
 @router.post("/login", response_model=UserResponse)
 async def login(data: LoginRequest, response: Response, db: AsyncSession = Depends(get_db)):
+    login_limiter.check(data.email)
     user = await authenticate_user(db, data.email, data.password)
     if user is None:
+        login_limiter.record_failure(data.email)
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    login_limiter.record_success(data.email)
     if not user.virify:
         raise HTTPException(status_code=403, detail="Confirm your email first")
     response.set_cookie(
@@ -74,7 +85,16 @@ async def me(user: User = Depends(get_current_user)):
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout():
+async def logout(
+    user: User | None = Depends(get_optional_user),
+    db: AsyncSession = Depends(get_db),
+):
+    # Revoke every token issued to the user, not only this browser's cookie:
+    # a copied token stops working after sign-out (OWASP A07, API2).
+    if user is not None:
+        user.auth_version += 1
+        await db.commit()
+        logger.info("User %s signed out; issued tokens revoked", user.id)
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     response.delete_cookie(
         key=COOKIE_NAME,

@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.dependencies import require_any_role, user_can_manage_event
@@ -11,6 +13,12 @@ from app.services.news import NewsService
 
 
 router = APIRouter(prefix="/api/event-admin", tags=["Event Admin"])
+logger = logging.getLogger(__name__)
+
+
+def _deny_event(user: User, event_id: int) -> HTTPException:
+    logger.warning("Access denied: user_id=%s to event %s", user.id, event_id)
+    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
 
 
 @router.get("/events", response_model=list[EventResponse])
@@ -44,7 +52,7 @@ async def update_managed_event(
     db=Depends(get_db),
 ):
     if not await user_can_manage_event(user, event_id, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
+        raise _deny_event(user, event_id)
     service = EventAdminService(db)
     return await service.update_event(user, event_id, **data.model_dump(exclude_unset=True))
 
@@ -56,7 +64,7 @@ async def delete_managed_event(
     db=Depends(get_db),
 ):
     if not await user_can_manage_event(user, event_id, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
+        raise _deny_event(user, event_id)
     service = EventAdminService(db)
     await service.delete_event(user, event_id)
     return None
@@ -76,7 +84,7 @@ async def create_event_news(
     if data.is_global:
         raise HTTPException(status_code=422, detail="Event news cannot set is_global=true")
     if not await user_can_manage_event(user, event_id, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
+        raise _deny_event(user, event_id)
     try:
         return await NewsService(db).create_for_event(
             user,
@@ -97,7 +105,7 @@ async def update_event_news(
     db=Depends(get_db),
 ):
     if not await user_can_manage_event(user, event_id, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
+        raise _deny_event(user, event_id)
     try:
         return await NewsService(db).update_for_event(
             user,
@@ -122,7 +130,7 @@ async def delete_event_news(
     db=Depends(get_db),
 ):
     if not await user_can_manage_event(user, event_id, db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this event")
+        raise _deny_event(user, event_id)
     try:
         await NewsService(db).delete_for_event(user, event_id, news_id)
     except ValueError as exc:

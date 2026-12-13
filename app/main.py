@@ -69,9 +69,9 @@ app = FastAPI(
     ),
     version="1.0.0",
     lifespan=lifespan,
-    openapi_url="/openapi.json",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    openapi_url="/openapi.json" if settings.enable_api_docs else None,
+    docs_url="/docs" if settings.enable_api_docs else None,
+    redoc_url="/redoc" if settings.enable_api_docs else None,
     openapi_tags=[
         {
             "name": "Auth",
@@ -196,7 +196,9 @@ app.include_router(telegram_moderation_router)
 app.include_router(geocoding_router)
 app.include_router(support_router)
 app.include_router(support_admin_router)
-app.include_router(support_page_router)
+if settings.enable_api_docs:
+    # Manual test page of the support chat: development only.
+    app.include_router(support_page_router)
 
 
 @app.websocket("/ws/support")

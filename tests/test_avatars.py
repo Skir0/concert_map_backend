@@ -7,13 +7,16 @@ import pytest
 import pytest_asyncio
 from fastapi import Depends
 from PIL import Image
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import selectinload
 
 from app.api.avatars import _attempts
 from app.core.config import settings
 from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.main import app
+from app.models.rbac import Role, user_roles
 from app.models.user import User
 from app.services import avatars
 
@@ -33,7 +36,9 @@ async def avatar_client(tmp_path, monkeypatch):
     _attempts.clear()
     engine = create_async_engine("sqlite+aiosqlite://")
     async with engine.begin() as conn:
-        await conn.run_sync(User.__table__.create)
+        # The profile in responses includes roles (UserResponse.roles).
+        for table in (User.__table__, Role.__table__, user_roles):
+            await conn.run_sync(table.create)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     async with sessions.begin() as db:
         db.add_all([User(id=1, name="first"), User(id=2, name="second")])
@@ -43,7 +48,7 @@ async def avatar_client(tmp_path, monkeypatch):
             yield db
 
     async def override_user(db=Depends(get_db)):
-        return await db.get(User, 1)
+        return await db.scalar(select(User).options(selectinload(User.roles)).where(User.id == 1))
 
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_current_user] = override_user

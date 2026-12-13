@@ -18,18 +18,12 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-ADMIN_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65536,t=3,p=4$IX08ZRVOLyKkllVUVCb9SQ$"
-    "nBUoOe7ICqC0ZW737AYGopJ1vm371DwdwKTcWZ418aQ"
-)
-USER_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65536,t=3,p=4$qi6mOGLTMOZGJ2RU9ByeHw$"
-    "zdSvoKG7yELR5Cg/rkJCAaVSs0sIq3y/8IBoU+xXt54"
-)
-EVENT_ADMIN_PASSWORD_HASH = (
-    "$argon2id$v=19$m=65536,t=3,p=4$U2tSpq/fQOKTOpj+Szx0gw$"
-    "bNIhkQb4vj49wtxtPxFrNw4GUwamNd3hdbsy4KnriyY"
-)
+# Demo accounts are created without passwords so that no environment ships a
+# login with a publicly known password (OWASP A07). Test environments set
+# passwords explicitly with scripts/seed_test_users.py (SEED_TEST_USERS=true).
+ADMIN_PASSWORD_HASH = None
+USER_PASSWORD_HASH = None
+EVENT_ADMIN_PASSWORD_HASH = None
 
 
 def _user_id(bind, email: str) -> int:

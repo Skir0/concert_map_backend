@@ -96,6 +96,7 @@ docker compose up --build -d
 | Папка | Содержимое |
 | --- | --- |
 | `api/` | Контракт API [`openapi.yaml`](api/openapi.yaml) — договор между сервером и клиентом |
+| `docs/security/` | [Проверка по OWASP](docs/security/README.md): отчёт, матрица доступа, результаты сканеров |
 | `app/` | Исходный код: `api/`, `services/`, `models/`, `schemas/`, `core/`, `db/` |
 | `deploy/` | `docker-compose.yml`, образец переменных окружения и запуск полного стека |
 | `docs/` | Документация проекта — [оглавление](docs/README.md) |
@@ -139,7 +140,7 @@ python -m pytest -q
 
 - [Оглавление документации](docs/README.md)
 - [Правила работы с репозиторием](CONTRIBUTING.md): ветки, коммиты, pull request, ревью
-- [Контракт API](api/openapi.yaml) и Swagger UI на `/docs`
+- [Контракт API](api/openapi.yaml) и Swagger UI на `/docs` (при `ENABLE_API_DOCS=true`)
 - [Архитектура C4](docs/c4/README.md), [ADR-0002](docs/adr/ADR-0002-modular-monolith.md)
 - [Интеграция Timepad](docs/adr/ADR-0003-timepad-api-integration.md) и
   [операционный переход](docs/timepad-transition.md)

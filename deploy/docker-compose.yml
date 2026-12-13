@@ -1,14 +1,18 @@
 services:
   postgres:
-    image: postgres:16
+    build:
+      context: ./postgres
+    image: concertmap-postgres:16
     container_name: concertmap_postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # Only the host itself can reach the database (OWASP A02): the port is not
+    # published on external interfaces. Remove the mapping entirely on a server.
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -21,6 +25,8 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+    # Named image: the same image runs the access tests and is scanned by Trivy.
+    image: concertmap-backend:local
     container_name: concertmap_backend
     restart: unless-stopped
     env_file:
@@ -48,6 +54,7 @@ services:
       start_period: 30s
 
   frontend:
+    image: concertmap-frontend:local
     build:
       context: ../../concert_map_frontend
       dockerfile: Dockerfile
@@ -83,6 +90,43 @@ services:
       postgres:
         condition: service_healthy
       backend:
+        condition: service_healthy
+
+  # Access tests (docs/security/access-matrix.md). Not started by a plain
+  # `docker compose up`: run with
+  #   docker compose --profile test run --rm access-tests
+  # Tests use their own database concerts_test, each test in a temporary schema.
+  access-tests:
+    image: concertmap-backend:local
+    profiles: [test]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/concerts_test
+      TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/concerts_test
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ../tests:/app/tests:ro
+    command:
+      - python
+      - -m
+      - pytest
+      - -q
+      - -p
+      - no:cacheprovider
+      - tests/security
+      - tests/test_rbac_access.py
+      - tests/test_auth.py
+      - tests/test_login_limiter.py
+      - tests/test_groups.py
+      - tests/test_support.py
+      - tests/test_event_admin.py
+      - tests/test_news_admin.py
+      - tests/test_users_api.py
+      - tests/test_profile_lists.py
+      - tests/test_account_changes.py
+    depends_on:
+      postgres:
         condition: service_healthy
 
 volumes:

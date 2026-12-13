@@ -1,5 +1,6 @@
 from typing import Annotated
 
+from app.schemas.user import UserResponse as _UserResponse
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 
@@ -24,21 +25,5 @@ class RegisterRequest(LoginRequest):
     city: NonEmptyString
 
 
-class AuthRoleResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-
-
-class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-    age: int | None
-    city: str | None
-    email: str | None
-    virify: bool
-    avatar_url: str | None = None
-    roles: list[AuthRoleResponse] = Field(default_factory=list)
+# The profile returned by auth endpoints is the same contract as in /api/users.
+UserResponse = _UserResponse

@@ -27,7 +27,10 @@ async def test_register_login_me_logout(database_client):
     client, sessions = database_client
     response = await client.post("/api/auth/register", json=REGISTRATION)
     assert response.status_code == 201
-    profile = {"id": 1, "virify": False, "avatar_url": None, **{k: v for k, v in REGISTRATION.items() if k != "password"}}
+    profile = {
+        "id": 1, "virify": False, "avatar_url": None, "roles": [{"id": 1, "name": "user"}],
+        **{k: v for k, v in REGISTRATION.items() if k != "password"},
+    }
     assert response.json() == profile
     assert COOKIE_NAME not in client.cookies
     async with sessions() as session:

@@ -17,11 +17,12 @@
 | API | [`../api/openapi.yaml`](../api/openapi.yaml) | Контракт API (OpenAPI 3.1) |
 | API | [`support.md`](support.md) | REST и WebSocket API чата поддержки |
 | Интеграция | [`timepad-transition.md`](timepad-transition.md) | Контракт и переход на Timepad |
-| API | Swagger UI на `/docs` | Интерактивная документация запущенного сервера |
+| API | Swagger UI на `/docs` | Интерактивная документация (только при `ENABLE_API_DOCS=true`) |
 | База данных | [`database.md`](database.md) | Подключение, миграции, таблицы и ограничения |
 | База данных | [`uml/schema.svg`](uml/schema.svg) | ER-диаграмма логической схемы |
 | Сценарии | [`uml/use-cases.svg`](uml/use-cases.svg) | Диаграмма вариантов использования |
 | Развёртывание | [`deployment.md`](deployment.md) | Docker Compose, переменные окружения, диагностика |
+| Безопасность | [`security/README.md`](security/README.md) | Проверка по OWASP: отчёт, матрица доступа, скрипт проверки, ZAP |
 | Хранилище | [`storage/`](storage/) | Копии документов, которые ведутся в общем хранилище |
 
 ## Архитектура
@@ -35,8 +36,9 @@
 ## API
 
 Контракт API хранится в [`api/openapi.yaml`](../api/openapi.yaml) и
-генерируется из приложения FastAPI (`GET /openapi.json`). Запущенный сервер
-открывает Swagger UI на `/docs` и ReDoc на `/redoc`.
+генерируется из приложения FastAPI (`app.openapi()`). Swagger UI `/docs`, ReDoc
+`/redoc` и `/openapi.json` открываются только при `ENABLE_API_DOCS=true`
+(локальная разработка); на стенде выпуска они закрыты (OWASP API9).
 
 Маршруты прокси и синхронизации Timepad описаны в
 [`ADR-0003`](adr/ADR-0003-timepad-api-integration.md) и

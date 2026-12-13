@@ -189,11 +189,12 @@ async def test_group_info_endpoint_returns_telegram_details(monkeypatch):
         app.dependency_overrides.pop(get_telegram_group_service, None)
 
     assert response.status_code == 200
+    # Anonymous callers see group details but not the invite link (OWASP A01).
     assert response.json() == {
         "group_id": 11,
         "event_id": 7,
         "title": "Summer show",
         "username": "concertmap_group_11",
-        "invite_url": "https://t.me/+invite-token",
+        "invite_url": None,
         "member_count": 24,
     }

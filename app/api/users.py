@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_current_user, require_admin, require_permission
 from app.db.database import get_db
@@ -44,7 +45,9 @@ async def list_users(
     _: User = Depends(require_permission("users:read")),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.scalars(select(User).order_by(User.id).offset(skip).limit(limit))
+    result = await db.scalars(
+        select(User).options(selectinload(User.roles)).order_by(User.id).offset(skip).limit(limit)
+    )
     return result.all()
 
 
@@ -193,6 +196,7 @@ async def get_my_event_submission(
     if submission is None:
         raise HTTPException(status_code=404, detail="Submission not found")
     if submission.user_id != user.id:
+        logger.warning("Access denied: user_id=%s to event submission %s", user.id, submission_id)
         raise HTTPException(status_code=403, detail="Access denied")
     return submission
 
@@ -203,7 +207,9 @@ async def get_user(
     _: User = Depends(require_permission("users:read")),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await db.get(User, user_id)
+    user = await db.scalar(
+        select(User).options(selectinload(User.roles)).where(User.id == user_id)
+    )
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user

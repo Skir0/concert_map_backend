@@ -1,0 +1,210 @@
+ConcertMap security check
+Дата:      2026-12-13 11:27:15 +03
+Коммит:    b512f86 (+ незакоммиченные изменения)
+Docker:    29.7.2
+API:       http://localhost:8000
+
+========== 1. Стенд: docker compose up (postgres, backend) ==========
+ Image concertmap-backend:local Building 
+ Image concertmap-postgres:16 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.11kB done
+#1 DONE 0.0s
+
+#2 [backend internal] load build definition from Dockerfile
+#2 transferring dockerfile: 870B done
+#2 DONE 0.0s
+
+#3 [postgres internal] load build definition from Dockerfile
+#3 transferring dockerfile: 977B done
+#3 DONE 0.0s
+
+#4 [postgres internal] load metadata for docker.io/library/postgres:16
+#4 ...
+
+#5 [backend internal] load metadata for docker.io/library/python:3.14-slim
+#5 DONE 0.5s
+
+#6 [backend internal] load .dockerignore
+#6 transferring context: 120B done
+#6 DONE 0.0s
+
+#7 [backend internal] load build context
+#7 transferring context: 19.82kB 0.0s done
+#7 DONE 0.0s
+
+#8 [backend 1/8] FROM docker.io/library/python:3.14-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
+#8 resolve docker.io/library/python:3.14-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e 0.0s done
+#8 DONE 0.0s
+
+#9 [backend 3/8] COPY requirements.txt ./
+#9 CACHED
+
+#10 [backend 7/8] COPY app ./app
+#10 CACHED
+
+#11 [backend 2/8] WORKDIR /app
+#11 CACHED
+
+#12 [backend 4/8] RUN pip install --no-cache-dir --upgrade "setuptools>=78.1.1"     && pip install --no-cache-dir -r requirements.txt
+#12 CACHED
+
+#13 [backend 5/8] COPY alembic.ini ./
+#13 CACHED
+
+#14 [backend 6/8] COPY migrations ./migrations
+#14 CACHED
+
+#15 [backend 8/8] COPY scripts/seed_test_users.py ./scripts/seed_test_users.py
+#15 CACHED
+
+#16 [backend] exporting to image
+#16 exporting layers done
+#16 exporting manifest sha256:84c67041c70fc518c72825162a1a74cb6196e6534aa6765996c6a12e587ee57c done
+#16 exporting config sha256:570c83fef8e6935ac048a2623e7a117e2c95a8c5cbe1d7462b7ec01f3a57b0d0 done
+#16 exporting attestation manifest sha256:ac23e30b27d1bf600857ebb48c2a2596bf35ca46780ea35c99756fd83f58170c done
+#16 exporting manifest list sha256:f52e69ed7af186014bb78b13c9946cedc3452366aa5d5c7e3a1047a8af1bd8e0 done
+#16 naming to docker.io/library/concertmap-backend:local done
+#16 unpacking to docker.io/library/concertmap-backend:local done
+#16 DONE 0.0s
+
+#17 [backend] resolving provenance for metadata file
+#17 DONE 0.0s
+
+#4 [postgres internal] load metadata for docker.io/library/postgres:16
+#4 DONE 0.8s
+
+#18 [postgres internal] load .dockerignore
+#18 transferring context: 2B done
+#18 DONE 0.0s
+
+#19 [postgres 1/2] FROM docker.io/library/postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+#19 resolve docker.io/library/postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a 0.0s done
+#19 DONE 0.0s
+
+#20 [postgres 2/2] RUN apt-get update     && apt-get upgrade -y --no-install-recommends     && rm -rf /var/lib/apt/lists/*     && rm -f /usr/local/bin/gosu
+#20 CACHED
+
+#21 [postgres] exporting to image
+#21 exporting layers done
+#21 exporting manifest sha256:b989a926f871a7be705e10984396e8f885e551dccea800fa9663fbc95947d4b1 done
+#21 exporting config sha256:7ac2c14519a15eb5cb10882ee4c7a63b24b02756876431c4e92359692140b5a5 done
+#21 exporting attestation manifest sha256:6a3401125088ef1218c7bd26926182600fb9aff41b814bbbf2abed092d7a34c4 done
+#21 exporting manifest list sha256:6a71663649421e6c42282e762b1185b56b507c753ac16eda339b98161339a5b8 done
+#21 naming to docker.io/library/concertmap-postgres:16 done
+#21 unpacking to docker.io/library/concertmap-postgres:16 done
+#21 DONE 0.1s
+
+#22 [postgres] resolving provenance for metadata file
+#22 DONE 0.0s
+ Image concertmap-backend:local Built 
+ Image concertmap-postgres:16 Built 
+ Container concertmap_backend Running 
+ Container concertmap_postgres Running 
+ Container concertmap_postgres Waiting 
+ Container concertmap_postgres Healthy 
+ Container concertmap_backend Waiting 
+ Container concertmap_postgres Waiting 
+ Container concertmap_postgres Healthy 
+ Container concertmap_backend Healthy 
+
+========== 2. Работающий API: негативные запросы (curl) ==========
+  ok    GET /api/health → 200
+  ok    GET /api/auth/me без cookie → 401
+  ok    GET /api/admin/users без cookie → 401
+  ok    POST /api/sync/timepad без cookie → 401
+  ok    GET /api/support/chats/1 без cookie → 401
+  ok    JWT с alg=none → 401
+  ok    JWT с чужой подписью → 401
+  ok    Вход демо-админом admin@example.com / admin1234 (SEC-01) → 401
+  ok    Регистрация с лишним полем roles (массовое присваивание) → 422
+  ok    GET /api/db/events/?limit=100000 → 422
+  ok    Поиск со спецсимволами ' " -- <script> → 200
+  ok    6-й неверный пароль подряд для одного email (SEC-02) → 429
+  ok    CORS: чужой Origin https://evil.example не разрешён
+  ok    PostgreSQL снаружи недоступен (опубликован: 127.0.0.1:5432) (SEC-03)
+
+========== 3. Автотесты доступа (сервис access-tests, профиль test) ==========
+ Container concertmap_postgres Running 
+ Container concertmap_postgres Waiting 
+ Container concertmap_postgres Healthy 
+ Container deploy-access-tests-run-2c8116fc810c Creating 
+ Container deploy-access-tests-run-2c8116fc810c Created 
+/usr/local/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+........................................................................ [ 25%]
+........................................................................ [ 50%]
+........................................................................ [ 75%]
+........................................................................ [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /usr/local/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+288 passed, 1 warning in 58.79s
+
+========== 4. Зависимости backend: pip-audit по пакетам образа ==========
+No known vulnerabilities found
+
+========== 5. Зависимости frontend: npm audit --audit-level=high ==========
+found 0 vulnerabilities
+--- Для сведения: все зависимости, включая dev ---
+found 0 vulnerabilities
+
+========== 6. Образы: Trivy --severity CRITICAL,HIGH ==========
+2026-12-13T08:28:34Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-13T08:28:35Z	INFO	Detected OS	family="debian" version="13.8"
+2026-12-13T08:28:35Z	INFO	[debian] Detecting vulnerabilities...	os_version="13" pkg_num=87
+2026-12-13T08:28:35Z	INFO	Number of language-specific files	num=1
+2026-12-13T08:28:35Z	INFO	[python-pkg] Detecting vulnerabilities...
+2026-12-13T08:28:35Z	WARN	Using severities from other vendors for some vulnerabilities. Read https://aquasecurity.github.io/trivy/v0.58/docs/scanner/vulnerability#severity-selection for details.
+2026-12-13T08:28:35Z	INFO	Some vulnerabilities have been ignored/suppressed. Use the "--show-suppressed" flag to display them.
+
+concertmap-backend:local (debian 13.8)
+======================================
+Total: 0 (HIGH: 0, CRITICAL: 0)
+
+2026-12-13T08:28:37Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-13T08:28:37Z	INFO	Detected OS	family="alpine" version="3.24.4"
+2026-12-13T08:28:37Z	WARN	This OS version is not on the EOL list	family="alpine" version="3.24"
+2026-12-13T08:28:37Z	INFO	[alpine] Detecting vulnerabilities...	os_version="3.24" repository="3.24" pkg_num=71
+2026-12-13T08:28:37Z	INFO	Number of language-specific files	num=0
+
+concertmap-frontend:local (alpine 3.24.4)
+=========================================
+Total: 0 (HIGH: 0, CRITICAL: 0)
+
+2026-12-13T08:28:38Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-13T08:28:38Z	INFO	Detected OS	family="debian" version="13.8"
+2026-12-13T08:28:38Z	INFO	[debian] Detecting vulnerabilities...	os_version="13" pkg_num=145
+2026-12-13T08:28:38Z	INFO	Number of language-specific files	num=0
+2026-12-13T08:28:38Z	WARN	Using severities from other vendors for some vulnerabilities. Read https://aquasecurity.github.io/trivy/v0.58/docs/scanner/vulnerability#severity-selection for details.
+
+concertmap-postgres:16 (debian 13.8)
+====================================
+Total: 0 (HIGH: 0, CRITICAL: 0)
+
+
+========== 7. Секреты во всей истории Git: Gitleaks ==========
+[90m8:28AM[0m [32mINF[0m 72 commits scanned.
+[90m8:28AM[0m [32mINF[0m scan completed in 874ms
+[90m8:28AM[0m [32mINF[0m no leaks found
+[90m8:28AM[0m [32mINF[0m 34 commits scanned.
+[90m8:28AM[0m [32mINF[0m scan completed in 231ms
+[90m8:28AM[0m [32mINF[0m no leaks found
+
+========== Итог ==========
+PASS  Стенд поднят, healthcheck backend пройден
+PASS  Негативные запросы к API
+PASS  Автотесты доступа (матрица доступа)
+PASS  pip-audit (backend)
+PASS  npm audit --omit=dev (frontend, production)
+PASS  Trivy concertmap-backend:local
+PASS  Trivy concertmap-frontend:local
+PASS  Trivy concertmap-postgres:16
+PASS  Gitleaks backend — коммитов: 72
+PASS  Gitleaks frontend — коммитов: 34
+РЕЗУЛЬТАТ: ПРОЙДЕНО

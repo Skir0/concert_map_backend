@@ -1,0 +1,15 @@
+# Accepted Trivy findings (docs/security/owasp-review.md, SEC-21).
+# Each entry is limited to one CVE and one package version and must state why
+# it is safe. Trivy reports no file path for SBOM-derived packages, so the
+# entry is scoped by package URL.
+vulnerabilities:
+  - id: CVE-2025-47273
+    purls:
+      - "pkg:pypi/setuptools@70.3.0"
+    statement: >-
+      False positive. The finding comes from pip's vendored SBOM, which lists
+      setuptools 70.3.0 as the source of pip/_vendor/pkg_resources. The
+      vulnerable module setuptools/package_index.py (PackageIndex) is not
+      vendored by pip and is absent from the image; installed setuptools is
+      84.2.1. The latest pip (26.3.1) ships the same SBOM entry. Re-check when
+      pip updates its vendored pkg_resources.
