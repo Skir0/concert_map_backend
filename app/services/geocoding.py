@@ -1,6 +1,7 @@
 import html
 import logging
 import re
+from dataclasses import dataclass
 
 import httpx
 
@@ -45,6 +46,44 @@ _BARE_STREET_HOUSE_RE = re.compile(
     rf"(?P<number>{_HOUSE_NUMBER})(?=$|[\s,.;:(])",
     re.IGNORECASE,
 )
+# Сокращения и полные формы из _STREET_TYPE -> единое написание.
+_STREET_TYPES = {
+    "улица": "улица", "ул": "улица",
+    "проспект": "проспект", "просп": "проспект", "пр-т": "проспект", "пр": "проспект",
+    "переулок": "переулок", "пер": "переулок",
+    "площадь": "площадь", "пл": "площадь",
+    "набережная": "набережная", "наб": "набережная",
+    "бульвар": "бульвар", "бул": "бульвар",
+    "шоссе": "шоссе", "ш": "шоссе",
+    "проезд": "проезд", "пр-д": "проезд",
+    "тупик": "тупик", "туп": "тупик",
+    "аллея": "аллея", "алл": "аллея",
+    "линия": "линия", "лин": "линия",
+    "тракт": "тракт", "сквер": "сквер",
+}
+
+
+@dataclass(frozen=True)
+class StreetAddress:
+    street_type: str | None
+    name: str
+    house: str
+
+    @property
+    def street(self) -> str:
+        return f"{self.street_type} {self.name}" if self.street_type else self.name
+
+    @property
+    def query(self) -> str:
+        """Строка для геокодера."""
+        return f"{self.street}, {self.house}"
+
+    @property
+    def display(self) -> str:
+        """Единый формат для клиента."""
+        return f"{self.street}, д. {self.house}"
+
+
 _ACCEPTED_ARCGIS_TYPES = {
     "PointAddress",
     "StreetAddress",
@@ -53,11 +92,11 @@ _ACCEPTED_ARCGIS_TYPES = {
 }
 
 
-def extract_street_address(address: str) -> str | None:
-    """Выделяет из адреса название улицы и номер дома.
+def parse_street_address(address: str) -> StreetAddress | None:
+    """Выделяет из адреса тип улицы, её название и номер дома.
 
-    Например, ``г. Минск, пр-т Победителей, д. 20, офис 3`` превращается
-    в ``Победителей, 20``. Также поддерживается сокращённая запись
+    Например, ``г. Минск, пр-т Победителей, д. 20, офис 3`` даёт
+    ``проспект``, ``Победителей`` и ``20``. Также поддерживается сокращённая запись
     ``Почаинская 17с``. Если название улицы или номер дома не найдены,
     адрес намеренно не отправляется в геокодер: поиск по одному названию
     площадки часто возвращает координаты другого объекта.
@@ -76,7 +115,10 @@ def extract_street_address(address: str) -> str | None:
         if not bare_matches:
             return None
         bare_match = bare_matches[-1]
-        return f"{bare_match.group('name').strip()}, {bare_match.group('number')}"
+        # Тип улицы в источнике не указан, и мы его не выдумываем.
+        return StreetAddress(None, bare_match.group("name").strip(), bare_match.group("number"))
+
+    street_type = _STREET_TYPES[street_match.group().rstrip(".").lower()]
 
     tail = cleaned[street_match.end():].lstrip(" ,.;:-")
     house_after_type = _HOUSE_AFTER_TYPE_RE.match(tail)
@@ -85,7 +127,7 @@ def extract_street_address(address: str) -> str | None:
         name = cleaned[:street_match.start()].rsplit(",", maxsplit=1)[-1]
         name = name.strip(" ,.;:-")
         if name:
-            return f"{' '.join(name.split())}, {house_after_type.group('number')}"
+            return StreetAddress(street_type, " ".join(name.split()), house_after_type.group("number"))
 
     house_match = _EXPLICIT_HOUSE_RE.search(tail)
     if house_match is not None:
@@ -120,7 +162,7 @@ def extract_street_address(address: str) -> str | None:
     name = " ".join(name.split()).strip(" ,.;:-")
     if not name:
         return None
-    return f"{name}, {number}"
+    return StreetAddress(street_type, name, number)
 
 
 class GeocodingService:

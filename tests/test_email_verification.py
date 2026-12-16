@@ -23,6 +23,8 @@ async def verification_client():
         id=1, name="User", age=25, city="Minsk", email="user@example.com",
         password_hash="hash", virify=False, auth_version=0,
     )
+    # Пользователя по токену читают через scalar, при подтверждении email — через get.
+    db.scalar.return_value = db.get.return_value
 
     async def override_db():
         yield db

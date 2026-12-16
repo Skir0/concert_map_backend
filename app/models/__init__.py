@@ -1,4 +1,5 @@
 from app.models.event import Event
+from app.models.excluded_event import ExcludedTimepadEvent
 from app.models.event_submission import EventSubmission, SubmissionStatus
 from app.models.application import Application
 from app.models.group import Group
@@ -11,6 +12,7 @@ from app.models.support import SupportChat, SupportChatStatus, SupportMessage, S
 
 __all__ = [
     "Event",
+    "ExcludedTimepadEvent",
     "EventSubmission",
     "SubmissionStatus",
     "Group",

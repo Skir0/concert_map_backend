@@ -41,6 +41,9 @@ target_metadata = Base.metadata
 
 
 def include_object(obj, name, type_, reflected, compare_to):
+    # Alembic не умеет сравнивать индексы по выражению и видит изменение всегда.
+    if type_ == "index" and name == "uq_sync_runs_single_active":
+        return False
     # PostgreSQL search internals are migration-owned, not ORM attributes.
     if reflected and compare_to is None:
         if type_ == "column" and name == "search_vector" and obj.table.name in {"events", "news"}:

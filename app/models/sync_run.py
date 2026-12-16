@@ -2,14 +2,23 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text, func
+from sqlalchemy import DateTime, Index, Integer, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.database import Base
 
+_ACTIVE = "status IN ('queued', 'running')"
+
 
 class SyncRun(Base):
     __tablename__ = "sync_runs"
+    __table_args__ = (
+        # Во всей системе может быть только один незавершённый запуск.
+        Index(
+            "uq_sync_runs_single_active", text(f"({_ACTIVE})"), unique=True,
+            postgresql_where=text(_ACTIVE), sqlite_where=text(_ACTIVE),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     city: Mapped[str] = mapped_column(String(32), nullable=False, index=True)

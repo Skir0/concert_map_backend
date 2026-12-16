@@ -1,3 +1,4 @@
+import html
 import logging
 import re
 from datetime import datetime
@@ -6,11 +7,13 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import TRACE
 from app.models.event import Event
-from app.services.geocoding import GeocodingService, extract_street_address
+from app.models.excluded_event import ExcludedTimepadEvent
+from app.services.geocoding import GeocodingService, parse_street_address
 from app.services.timepad import TimepadService
 from app.schemas.timepad_event import (
     TimepadEventPayload,
@@ -72,105 +75,125 @@ class EventSyncService:
         starts_to: datetime,
         city: str | None = None,
     ) -> dict[str, int]:
-        """Валидирует batch, применяет изменения и фиксирует транзакцию."""
-        parsed_events, skipped_count = self._parse_events(
-            events,
-            starts_from,
-            starts_to,
-        )
-        await self._geocode_missing_coordinates(parsed_events, city)
-        existing_events = await self._load_existing(parsed_events)
-        counters = self._apply_events(parsed_events, existing_events, city)
+        """Добавляет новые события; существующие и удалённые не трогает.
 
+        Timepad даёт только стартовые данные: дальше событием владеют
+        администраторы. Событие без валидных координат не добавляется и
+        будет проверено снова при следующем запуске.
+        """
+        parsed_events, skipped_count = self._parse_events(events, starts_from, starts_to)
+        ids = [event.id for event in parsed_events]
+        existing_ids = await self._load_ids(Event.timepad_id, ids)
+        excluded_ids = await self._load_ids(ExcludedTimepadEvent.timepad_id, ids)
+        # Не держим транзакцию открытой, пока отвечает геокодер.
         await self.session.commit()
 
-        logger.info(
-            "Event sync saved to database: synced=%s, skipped=%s",
-            len(parsed_events),
-            skipped_count,
-        )
+        rows: list[dict[str, Any]] = []
+        coordinates_by_query: dict[str, tuple[float, float] | None] = {}
+        for event in parsed_events:
+            if event.id in existing_ids:
+                continue
+            row = None
+            if event.id not in excluded_ids:
+                row = await self._build_row(event, city, coordinates_by_query)
+            if row is None:
+                skipped_count += 1
+            else:
+                rows.append(row)
 
+        inserted = await self._insert_new(rows)
+        await self.session.commit()
+
+        # Конфликт при вставке значит, что событие уже появилось в БД.
+        unchanged = len(existing_ids) + len(rows) - inserted
+        logger.info(
+            "Event sync saved to database: inserted=%s, unchanged=%s, skipped=%s",
+            inserted, unchanged, skipped_count,
+        )
         return {
-            "synced": len(parsed_events),
+            "synced": inserted + unchanged,
+            "inserted": inserted,
+            "updated": 0,
+            "unchanged": unchanged,
             "skipped": skipped_count,
-            **counters,
         }
 
-    async def _geocode_missing_coordinates(
+    async def _load_ids(self, column, ids: list[int]) -> set[int]:
+        if not ids:
+            return set()
+        return set((await self.session.scalars(select(column).where(column.in_(ids)))).all())
+
+    async def _insert_new(self, rows: list[dict[str, Any]]) -> int:
+        if not rows:
+            return 0
+        statement = (
+            insert(Event)
+            .on_conflict_do_nothing(index_elements=[Event.timepad_id])
+            .returning(Event.id)
+        )
+        return len((await self.session.scalars(statement, rows)).all())
+
+    async def _build_row(
         self,
-        events: list[TimepadEventPayload],
-        city: str | None,
-    ) -> None:
-        """Заполняет координаты и сохраняет нормализованный адрес при успехе."""
-        coordinates_by_query: dict[str, tuple[float, float] | None] = {}
-        for event in events:
-            location = event.location
-            if location is None or location.coordinates is not None:
-                continue
+        event: TimepadEventPayload,
+        sync_city: str | None,
+        coordinates_by_query: dict[str, tuple[float, float] | None],
+    ) -> dict[str, Any] | None:
+        """Строка для вставки или None, если координаты получить не удалось."""
+        location = event.location
+        if location is None:
+            return None
+        address = (location.address or "").strip()
+        street = parse_street_address(address) if address else None
+        event_city = self._get_event_city(event) or normalize_city(sync_city)
 
-            address = (location.address or "").strip()
-            if not address:
-                continue
-
-            street_address = extract_street_address(address)
-            query = self._geocoding_query(location.city, street_address, city)
-            if query is None:
-                logger.info(
-                    "Skipping geocoding for event %s: street and house "
-                    "were not found in address %r",
-                    event.id,
-                    address,
-                )
-                continue
+        coordinates = location.coordinates
+        # Без улицы и дома не геокодируем: по названию клуба легко получить чужую точку.
+        if coordinates is None and street is not None:
+            query = f"{event_city}, {street.query}" if event_city else street.query
             if query not in coordinates_by_query:
-                try:
-                    results = await self.geocoding_service.search(query, limit=1)
-                except httpx.HTTPStatusError as exc:
-                    body = exc.response.text[:300].replace("\n", " ").strip()
-                    logger.warning(
-                        "Could not geocode Timepad event address %r: "
-                        "provider=%s status=%s response=%r",
-                        query,
-                        getattr(self.geocoding_service, "provider_name", "unknown"),
-                        exc.response.status_code,
-                        body,
-                    )
-                    coordinates_by_query[query] = None
-                except httpx.RequestError as exc:
-                    logger.warning(
-                        "Could not geocode Timepad event address %r: "
-                        "provider=%s request_error=%s",
-                        query,
-                        getattr(self.geocoding_service, "provider_name", "unknown"),
-                        type(exc).__name__,
-                    )
-                    coordinates_by_query[query] = None
-                except ValueError as exc:
-                    logger.warning(
-                        "Could not geocode Timepad event address %r: %s",
-                        query,
-                        type(exc).__name__,
-                    )
-                    coordinates_by_query[query] = None
-                else:
-                    coordinates_by_query[query] = self._first_coordinates(results)
-
+                coordinates_by_query[query] = await self._geocode(query)
             coordinates = coordinates_by_query[query]
-            if coordinates is not None:
-                location.coordinates = coordinates
-                # Persist the same minimized address that was used for geocoding.
-                location.address = street_address
+        if coordinates is None:
+            logger.info("Event %s not added: no valid coordinates", event.id)
+            return None
+
+        return {
+            "timepad_id": event.id,
+            "title": event.name,
+            "artist_name": self._get_artist_name(event),
+            "starts_at": event.get_start_datetime(),
+            "place_name": street.display if street else self._clean_address(address),
+            "source_address": address or None,
+            "city": event_city,
+            "latitude": coordinates[0],
+            "longitude": coordinates[1],
+            "event_url": event.url,
+        }
+
+    async def _geocode(self, query: str) -> tuple[float, float] | None:
+        try:
+            results = await self.geocoding_service.search(query, limit=1)
+        except httpx.HTTPStatusError as exc:
+            body = exc.response.text[:300].replace("\n", " ").strip()
+            logger.warning(
+                "Could not geocode Timepad event address %r: status=%s response=%r",
+                query, exc.response.status_code, body,
+            )
+            return None
+        except (httpx.RequestError, ValueError) as exc:
+            logger.warning(
+                "Could not geocode Timepad event address %r: %s",
+                query, type(exc).__name__,
+            )
+            return None
+        return self._first_coordinates(results)
 
     @staticmethod
-    def _geocoding_query(
-        location_city: str | None,
-        street_address: str | None,
-        sync_city: str | None,
-    ) -> str | None:
-        if street_address is None:
-            return None
-        city = normalize_city(location_city) or normalize_city(sync_city)
-        return f"{city}, {street_address}" if city else street_address
+    def _clean_address(address: str) -> str | None:
+        """Адрес, который не удалось разобрать: без HTML и лишних пробелов."""
+        text = re.sub(r"<[^>]*>", " ", html.unescape(address))
+        return " ".join(text.split()) or None
 
     @staticmethod
     def _first_coordinates(results: list[dict[str, Any]]) -> tuple[float, float] | None:
@@ -207,105 +230,6 @@ class EventSyncService:
                 logger.log(TRACE, "Skipping event %s outside sync window", event.id)
                 skipped_count += 1
         return list(parsed_by_id.values()), skipped_count
-
-    async def _load_existing(
-        self,
-        events: list[TimepadEventPayload],
-    ) -> dict[int, Event]:
-        """Загружает существующие записи одним SQL-запросом."""
-        if not events:
-            return {}
-        logger.debug("Loading %s existing event candidates", len(events))
-        result = await self.session.execute(
-            select(Event).where(
-                Event.timepad_id.in_([event.id for event in events])
-            )
-        )
-        return {
-            event.timepad_id: event
-            for event in result.scalars().all()
-        }
-
-    def _apply_events(
-        self,
-        events: list[TimepadEventPayload],
-        existing_events: dict[int, Event],
-        city: str | None,
-    ) -> dict[str, int]:
-        """Разделяет события на новые, изменённые и неизменённые."""
-        counters = {"inserted": 0, "updated": 0, "unchanged": 0}
-        for event_data in events:
-            existing = existing_events.get(event_data.id)
-            if existing is None:
-                counters["inserted"] += 1
-                self._apply_event(None, event_data, city)
-            elif self._has_changes(existing, event_data, city):
-                counters["updated"] += 1
-                self._apply_event(existing, event_data, city)
-            else:
-                counters["unchanged"] += 1
-        return counters
-
-    def _apply_event(
-        self,
-        event: Event | None,
-        event_data: TimepadEventPayload,
-        city: str | None = None,
-    ) -> Event:
-        """Переносит нормализованные данные payload в ORM-модель."""
-        if event is None:
-            event = Event(timepad_id=event_data.id)
-            self.session.add(event)
-        event.title = event_data.name
-        event.artist_name = self._get_artist_name(event_data)
-
-        event.starts_at = (
-            event_data.get_start_datetime()
-        )
-
-        (
-            event.place_name,
-            event.latitude,
-            event.longitude,
-        ) = self._get_place_values(event_data)
-
-        event.event_url = (
-            event_data.url
-        )
-        event.city = self._get_event_city(event_data) or normalize_city(city)
-
-        return event
-
-    def _has_changes(
-        self,
-        event: Event,
-        event_data: TimepadEventPayload,
-        city: str | None,
-    ) -> bool:
-        """Проверяет, отличается ли payload от записи в БД."""
-        place_name, latitude, longitude = self._get_place_values(event_data)
-        return any(
-            (
-                event.title != event_data.name,
-                event.artist_name != self._get_artist_name(event_data),
-                event.starts_at != event_data.get_start_datetime(),
-                event.place_name != place_name,
-                event.latitude != latitude,
-                event.longitude != longitude,
-                event.event_url != event_data.url,
-                event.city != (self._get_event_city(event_data) or normalize_city(city)),
-            )
-        )
-
-    @staticmethod
-    def _get_place_values(
-        event_data: TimepadEventPayload,
-    ) -> tuple[str | None, float | None, float | None]:
-        location = event_data.location
-        if location is None:
-            return None, None, None
-        lat, lon = location.coordinates or (None, None)
-        return (location.address or "").strip() or None, lat, lon
 
     @staticmethod
     def _get_artist_name(event_data: TimepadEventPayload) -> str | None:

@@ -40,6 +40,9 @@ class Event(Base):
 
     place_name: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Адрес в том виде, в каком его прислал внешний источник.
+    source_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     city: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
 
     latitude: Mapped[float | None] = mapped_column(Double, nullable=True)

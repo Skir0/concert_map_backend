@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.core.dependencies import user_can_manage_event
 from app.models import Event, User
 from app.models.rbac import Role, event_admin_events
+from app.services.event_admin import EventAdminService
 from app.services.events import EventService
 
 
@@ -50,7 +51,7 @@ async def test_event_admin_manages_only_assigned_events(database_client):
         assert manager_db is not None
         assert outsider_db is not None
 
-        service = EventService(session)
+        service = EventAdminService(session)
         assert await user_can_manage_event(manager_db, event_1.id, session) is True
         assert await user_can_manage_event(manager_db, event_2.id, session) is False
         assert await user_can_manage_event(outsider_db, event_1.id, session) is False
@@ -65,7 +66,7 @@ async def test_event_admin_manages_only_assigned_events(database_client):
             await service.update_event(outsider_db, event_1.id, title="Denied")
 
         await service.delete_event(manager_db, event_1.id)
-        assert await service.get_event(event_1.id) is None
+        assert await EventService(session).get_event(event_1.id) is None
 
 
 @pytest.mark.asyncio

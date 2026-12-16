@@ -5,6 +5,7 @@ import pytest
 
 import app.api.events as events_module
 import app.api.sync as sync_module
+from app.core.dependencies import require_admin
 from app.main import app
 
 
@@ -52,6 +53,8 @@ async def test_sync_all_is_deterministic_and_returns_final_result(
         fake_run_timepad_sync,
     )
     app.dependency_overrides[sync_module.get_db] = fake_get_db
+    # Доступ проверяют тесты матрицы доступа; здесь проверяется только запуск.
+    app.dependency_overrides[require_admin] = lambda: None
 
     try:
         transport = httpx.ASGITransport(app=app)
@@ -62,6 +65,7 @@ async def test_sync_all_is_deterministic_and_returns_final_result(
             response = await client.post("/api/sync/timepad")
     finally:
         app.dependency_overrides.pop(sync_module.get_db, None)
+        app.dependency_overrides.pop(require_admin, None)
 
     assert response.status_code == 200
     body = response.json()
@@ -117,6 +121,8 @@ async def test_sync_city_runs_deterministically_for_one_city(
         fake_run_timepad_sync,
     )
     app.dependency_overrides[sync_module.get_db] = fake_get_db
+    # Доступ проверяют тесты матрицы доступа; здесь проверяется только запуск.
+    app.dependency_overrides[require_admin] = lambda: None
 
     try:
         transport = httpx.ASGITransport(app=app)
@@ -127,6 +133,7 @@ async def test_sync_city_runs_deterministically_for_one_city(
             response = await client.post("/api/sync/timepad/msk")
     finally:
         app.dependency_overrides.pop(sync_module.get_db, None)
+        app.dependency_overrides.pop(require_admin, None)
 
     assert response.status_code == 200
     assert calls == ["Москва"]
@@ -171,6 +178,8 @@ async def test_sync_returns_502_when_sync_fails(monkeypatch):
         fake_run_timepad_sync,
     )
     app.dependency_overrides[sync_module.get_db] = fake_get_db
+    # Доступ проверяют тесты матрицы доступа; здесь проверяется только запуск.
+    app.dependency_overrides[require_admin] = lambda: None
 
     try:
         transport = httpx.ASGITransport(app=app)
@@ -181,6 +190,7 @@ async def test_sync_returns_502_when_sync_fails(monkeypatch):
             response = await client.post("/api/sync/timepad")
     finally:
         app.dependency_overrides.pop(sync_module.get_db, None)
+        app.dependency_overrides.pop(require_admin, None)
 
     assert response.status_code == 502
     body = response.json()

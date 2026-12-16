@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 import os
 from unittest.mock import AsyncMock
@@ -21,6 +22,31 @@ from app.models import Event
 from app.services.telegram_groups import TelegramGroupResult
 from app.services.email_verification import serializer
 from app.services.login_limiter import login_limiter
+
+
+def pytest_sessionstart(session):
+    """Fail once and clearly if the configured test database is unreachable."""
+    url = os.getenv("TEST_DATABASE_URL")
+    if not url:
+        return
+
+    async def ping():
+        engine = create_async_engine(url)
+        try:
+            async with engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
+        finally:
+            await engine.dispose()
+
+    try:
+        asyncio.run(ping())
+    except Exception as exc:
+        # Only the error type: the message could contain the connection URL.
+        pytest.exit(
+            f"TEST_DATABASE_URL is unreachable ({type(exc).__name__}). "
+            "Run `make test`, or `TEST_DATABASE_URL= python -m pytest` to skip database tests.",
+            returncode=1,
+        )
 
 
 @pytest.fixture(autouse=True)

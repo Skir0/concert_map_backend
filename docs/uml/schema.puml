@@ -24,10 +24,17 @@ entity "events" as events {
   * title : text
   * starts_at : timestamptz
   place_name : text
+  source_address : text
   city : text
   latitude : double
   longitude : double
   event_url : text
+}
+
+entity "excluded_timepad_events" as excluded_timepad_events {
+  * timepad_id : integer <<PK>>
+  --
+  * deleted_at : timestamptz
 }
 
 entity "news" as news {
@@ -178,8 +185,8 @@ note right of applications
 end note
 
 note right of sync_runs
-  Частичный UNIQUE (city)
-  WHERE status IN ('queued', 'running')
+  Не более одного запуска
+  в статусе queued или running
 end note
 
 note bottom of event_submissions
