@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
-from sqlalchemy import select, or_
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -128,12 +128,9 @@ async def _ensure_no_active_sync(
     db: AsyncSession,
     scope: str,
 ) -> None:
-    """Отклоняет запрос, если синхронизация такого scope уже идёт."""
+    """Отклоняет запрос, если уже идёт любая синхронизация."""
     active_sync = await db.scalar(
-        select(SyncRun.id).where(
-            or_(SyncRun.city == scope, SyncRun.city == ALL_CITIES_SCOPE, scope == ALL_CITIES_SCOPE),
-            SyncRun.status.in_(("queued", "running")),
-        )
+        select(SyncRun.id).where(SyncRun.status.in_(("queued", "running")))
     )
     if active_sync is not None:
         logger.warning(

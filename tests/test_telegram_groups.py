@@ -7,6 +7,7 @@ import pytest
 import app.services.telegram_groups as telegram_groups
 from app.api.groups import get_telegram_group_service
 from app.main import app
+from app.models.application import Application
 from app.models.event import Event
 from app.schemas.group import CreateGroupRequest
 from app.services.groups import GroupService
@@ -81,7 +82,7 @@ def test_group_service_persists_telegram_id_and_invite_after_provisioning():
         starts_at=datetime(2026, 10, 16, tzinfo=timezone.utc),
         place_name="Arena",
     )
-    application = Mock(id=1)
+    application = Application(id=1)
     db = AsyncMock()
     db.get.return_value = event
     db.scalar.return_value = application

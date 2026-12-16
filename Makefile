@@ -1,4 +1,15 @@
-.PHONY: security security-report zap access-tests
+.PHONY: test security security-report zap access-tests
+
+PYTHON ?= .venv/bin/python
+env_value = $$(sed -n 's/^$(1)=//p' deploy/.env | tail -1)
+
+# Все тесты на хосте с PostgreSQL из Compose, в отдельной базе concerts_test
+test:
+	docker compose -f deploy/docker-compose.yml up -d --wait postgres
+	docker compose -f deploy/docker-compose.yml exec -T postgres sh -c 'createdb -U "$$POSTGRES_USER" concerts_test 2>/dev/null || true'
+	@port=$(call env_value,POSTGRES_PORT); \
+	TEST_DATABASE_URL="postgresql+asyncpg://$(call env_value,POSTGRES_USER):$(call env_value,POSTGRES_PASSWORD)@localhost:$${port:-5432}/concerts_test" \
+	$(PYTHON) -m pytest -q
 
 # Все проверки безопасности одной командой (docs/security/owasp-review.md)
 security:

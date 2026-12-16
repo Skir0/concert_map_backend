@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event
+from app.models.excluded_event import ExcludedTimepadEvent
 from app.models.rbac import Role, event_admin_events, user_roles
 from app.models.user import User
 
@@ -103,5 +104,9 @@ class EventAdminService:
 
     async def delete_event(self, user: User, event_id: int) -> None:
         event = await self.ensure_event_access(user, event_id)
+        # Положительные ID принадлежат Timepad; запись в той же транзакции,
+        # чтобы синхронизация не вернула удалённое событие.
+        if event.timepad_id > 0:
+            await self.db.merge(ExcludedTimepadEvent(timepad_id=event.timepad_id))
         await self.db.delete(event)
         await self.db.commit()

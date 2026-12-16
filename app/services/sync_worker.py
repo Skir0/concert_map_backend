@@ -136,6 +136,11 @@ async def start_scheduled_timepad_sync() -> int | None:
 
 async def timepad_sync_scheduler(interval_seconds: int) -> None:
     """Run a full Timepad sync immediately and repeat on the configured interval."""
+    try:
+        # Запуск, прерванный перезапуском приложения, блокирует новые.
+        await recover_stale_sync_runs()
+    except Exception:
+        logger.exception("Stale sync runs could not be recovered")
     while True:
         try:
             await start_scheduled_timepad_sync()

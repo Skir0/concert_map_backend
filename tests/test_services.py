@@ -27,9 +27,8 @@ async def test_join_group(case):
                   max_people_count=None if case == "unlimited" else 2)
     if case == "full":
         group.current_people_count = 2
-    application = Application(id=3)
-    db.scalar.side_effect = [None if case == "missing" else group,
-                             None if case == "duplicate" else application]
+    application = Application(id=3, group_id=9 if case == "duplicate" else None)
+    db.scalar.side_effect = [None if case == "missing" else group, application]
     service = GroupService(db, AsyncMock())
     if case in {"missing", "full", "duplicate"}:
         with pytest.raises(GroupNotFound if case == "missing" else MembershipConflict):
@@ -46,7 +45,7 @@ async def test_join_group(case):
 async def test_create_group_failure_does_not_commit(case):
     db = AsyncMock(spec=AsyncSession)
     db.get.return_value = None if case == "missing_event" else Event(id=1)
-    db.scalar.return_value = None if case == "duplicate" else Application(id=1)
+    db.scalar.return_value = Application(id=1, group_id=9 if case == "duplicate" else None)
     telegram = AsyncMock()
     telegram.create_for_event.side_effect = TelegramGroupServiceError
     error = {"missing_event": EventNotFound, "duplicate": MembershipConflict,
@@ -92,122 +91,6 @@ async def test_event_lists_and_counts(filtered):
     assert await service.count_frontend_events(**filters) == len(events)
     result.all.return_value = [("msk", 2)] if filtered else []
     assert await service.get_cities() == ([{"city": "msk", "count": 2}] if filtered else [])
-
-
-@pytest.mark.parametrize("case", ["empty", "invalid", "outside", "new", "updated", "unchanged", "duplicate"])
-async def test_event_sync(case):
-    db = AsyncMock(spec=AsyncSession)
-    service = EventSyncService(db)
-    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    end = datetime(2026, 4, 1, tzinfo=timezone.utc)
-    payload = {"id": 10, "name": "Concert", "starts_at": start.isoformat()}
-    events = [] if case == "empty" else [{}] if case == "invalid" else [payload]
-    if case == "outside":
-        payload["starts_at"] = "2025-01-01T00:00:00Z"
-    if case == "duplicate":
-        events.append(dict(payload))
-    existing = Event(timepad_id=10, title="Old" if case == "updated" else "Concert",
-                     starts_at=start, city="Москва")
-    result = Mock()
-    result.scalars.return_value.all.return_value = [existing] if case in {"updated", "unchanged"} else []
-    db.execute.return_value = result
-
-    counters = await service.sync_events(events, start, end, "msk")
-
-    synced = int(case in {"new", "updated", "unchanged", "duplicate"})
-    assert counters == dict(synced=synced, skipped=int(case in {"invalid", "outside"}),
-                            inserted=int(case in {"new", "duplicate"}),
-                            updated=int(case == "updated"), unchanged=int(case == "unchanged"))
-    db.commit.assert_awaited_once()
-    assert db.add.call_count == counters["inserted"]
-    if case == "updated":
-        assert existing.title == "Concert"
-
-
-async def test_event_sync_geocodes_address_when_coordinates_are_missing():
-    db = AsyncMock(spec=AsyncSession)
-    geocoding = AsyncMock()
-    geocoding.search.return_value = [{
-        "latitude": 53.902,
-        "longitude": 27.561,
-    }]
-    service = EventSyncService(db, geocoding_service=geocoding)
-    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    event = {
-        "id": 11,
-        "name": "Concert",
-        "starts_at": start.isoformat(),
-        "location": {
-            "city": "Минск",
-            "address": "проспект Победителей, 20",
-        },
-    }
-    result = Mock()
-    result.scalars.return_value.all.return_value = []
-    db.execute.return_value = result
-
-    await service.sync_events([event], start, start, city="Минск")
-
-    geocoding.search.assert_awaited_once_with(
-        "Минск, Победителей, 20",
-        limit=1,
-    )
-    inserted = db.add.call_args.args[0]
-    assert inserted.place_name == "Победителей, 20"
-    assert inserted.latitude == 53.902
-    assert inserted.longitude == 27.561
-
-
-async def test_event_sync_keeps_address_when_geocoding_fails():
-    db = AsyncMock(spec=AsyncSession)
-    geocoding = AsyncMock()
-    geocoding.search.return_value = []
-    service = EventSyncService(db, geocoding_service=geocoding)
-    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    event = {
-        "id": 12,
-        "name": "Concert",
-        "starts_at": start.isoformat(),
-        "location": {"address": "Неизвестный адрес"},
-    }
-    result = Mock()
-    result.scalars.return_value.all.return_value = []
-    db.execute.return_value = result
-
-    await service.sync_events([event], start, start)
-
-    inserted = db.add.call_args.args[0]
-    assert inserted.place_name == "Неизвестный адрес"
-    assert inserted.latitude is None
-    assert inserted.longitude is None
-
-
-async def test_event_sync_keeps_original_address_when_no_coordinates_found():
-    db = AsyncMock(spec=AsyncSession)
-    geocoding = AsyncMock()
-    geocoding.search.return_value = []
-    service = EventSyncService(db, geocoding_service=geocoding)
-    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    event = {
-        "id": 13,
-        "name": "Concert",
-        "starts_at": start.isoformat(),
-        "location": {
-            "city": "Минск",
-            "address": "проспект Победителей, 20",
-        },
-    }
-    result = Mock()
-    result.scalars.return_value.all.return_value = []
-    db.execute.return_value = result
-
-    await service.sync_events([event], start, start, city="Минск")
-
-    geocoding.search.assert_awaited_once_with("Минск, Победителей, 20", limit=1)
-    inserted = db.add.call_args.args[0]
-    assert inserted.place_name == "проспект Победителей, 20"
-    assert inserted.latitude is None
-    assert inserted.longitude is None
 
 
 @pytest.mark.parametrize(

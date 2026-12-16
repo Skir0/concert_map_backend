@@ -108,11 +108,6 @@ class EventService:
         await self.db.refresh(event)
         return event
 
-    async def delete_event(self, user: User, event_id: int) -> None:
-        event = await self.ensure_event_access(user, event_id)
-        await self.db.delete(event)
-        await self.db.commit()
-
     async def get_upcoming_events(
         self,
         limit: int | None = None,

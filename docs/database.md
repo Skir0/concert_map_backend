@@ -54,7 +54,8 @@ alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
 | `events` | События из Timepad и одобренные предложения пользователей | `timepad_id` уникален; индекс `(starts_at, id)`; индекс по `lower(btrim(city))` |
 | `groups` | Группы совместного посещения события | `event_id` → `events.id`; счётчик участников и вместимость |
 | `applications` | Заявка пользователя на событие и его группа | `UNIQUE (event_id, user_id)`; `user_id` → `users.id`; `group_id` → `groups.id` |
-| `sync_runs` | Журнал запусков синхронизации Timepad | Частичный `UNIQUE (city) WHERE status IN ('queued', 'running')` |
+| `sync_runs` | Журнал запусков синхронизации Timepad | Частичный уникальный индекс: не более одного запуска в статусе `queued` или `running` |
+| `excluded_timepad_events` | События Timepad, удалённые администратором | `timepad_id` — первичный ключ; `deleted_at` |
 | `event_submissions` | Предложения событий на модерацию | `status` — `pending`/`approved`/`rejected` (значения задаёт Enum приложения; на уровне БД CHECK не создаётся); `user_id`, `reviewed_by_admin_id`, `duplicate_of_event_id` — внешние ключи |
 | `user_experience_logs` | История начисления опыта | `user_id` → `users.id`; `delta` и `reason` обязательны |
 | `roles` | Роли `user`, `admin`, `event-admin` | `name` уникален |
@@ -96,8 +97,11 @@ alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
   зарезервированы для Timepad.
 - `applications` уникальна по паре «событие + пользователь», поэтому один
   пользователь не может иметь две заявки на одно событие.
-- `sync_runs` не даёт запустить вторую синхронизацию того же города, пока
-  предыдущая в статусе `queued` или `running`.
+- `sync_runs` не даёт запустить вторую синхронизацию (любого города), пока
+  предыдущая в статусе `queued` или `running`. Прерванные запуски помечаются
+  `failed` при старте приложения.
+- `events.source_address` — адрес в том виде, в каком его прислал Timepad;
+  `events.place_name` — адрес в едином формате для клиента.
 - Эндпоинт `GET /api/db/events/{event_id}/posts` читает таблицы `social_posts`
   и `artist_social_sources`. В миграциях этих таблиц нет, поэтому эндпоинт
   требует отдельной миграции до использования в рабочей среде.

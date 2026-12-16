@@ -17,8 +17,8 @@ def test_mapping_and_missing_optional_fields():
     event = parse_timepad_event(payload(location={'city': 'Москва', 'address': 'Адрес', 'coordinates': [55.75, 37.61]}))
     assert event.name == 'Concert'
     assert event.starts_at == datetime(2027, 1, 1, 16, tzinfo=timezone.utc)
-    assert EventSyncService._get_place_values(event) == ('Адрес', 55.75, 37.61)
-    assert EventSyncService._get_place_values(parse_timepad_event(payload())) == (None, None, None)
+    assert (event.location.address, event.location.coordinates) == ('Адрес', (55.75, 37.61))
+    assert parse_timepad_event(payload()).location is None
 
 
 @pytest.mark.parametrize('coordinates', [[], [1], [100, 37], ['bad', 20], [float('nan'), 0], None])
@@ -65,32 +65,3 @@ async def test_pagination_uses_fixed_window_and_concert_filter(monkeypatch):
     assert len(events)==1
     assert [c['skip'] for c in calls]==[0,1]
     assert all(c['category_ids']=='460' and c['cities']=='Москва' and c['starts_at_min']==start.isoformat() and c['starts_at_max']==end.isoformat() for c in calls)
-
-
-@pytest.mark.asyncio
-async def test_database_import_is_idempotent_and_updates(database_client):
-    from sqlalchemy import select, text
-    from app.models.event import Event
-    client, sessions = database_client
-    start = datetime(2027, 1, 1, tzinfo=timezone.utc)
-    end = datetime(2027, 4, 1, tzinfo=timezone.utc)
-    raw = payload(location={'city': 'Москва', 'address': 'Клуб', 'coordinates': [55.75, 37.61]}, url='https://example.timepad.ru/event/123/')
-    async with sessions() as session:
-        # The shared fixture inserts explicit IDs 1 and 2 without advancing the sequence.
-        await session.execute(text("SELECT setval(pg_get_serial_sequence('events', 'id'), (SELECT max(id) FROM events))"))
-        service = EventSyncService(session)
-        result = await service.sync_events([raw], start, end)
-        assert result['inserted'] == 1
-        event = await session.scalar(select(Event).where(Event.timepad_id == 123))
-        local_id = event.id
-        assert event.city == 'Москва' and event.latitude == 55.75
-        result = await service.sync_events([raw], start, end)
-        assert result['unchanged'] == 1 and result['inserted'] == 0
-        raw['name'] = 'Updated concert'
-        result = await service.sync_events([raw], start, end)
-        assert result['updated'] == 1
-        assert event.id == local_id
-    response = await client.get(f'/api/db/events/{local_id}')
-    assert response.status_code == 200
-    assert response.json()['timepad_id'] == 123
-    assert response.json()['title'] == 'Updated concert'

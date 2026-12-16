@@ -1,27 +1,27 @@
-fastapi
-uvicorn[standard]
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
 
-sqlalchemy
-asyncpg
-psycopg2-binary
-greenlet
+sqlalchemy==2.0.52
+asyncpg==0.31.0
+psycopg2-binary==2.9.12
+greenlet==3.5.6
 
-alembic
+alembic==1.19.2
 
-pydantic
-pydantic-settings
-python-dotenv
-email-validator
-fastapi-mail
-itsdangerous
-PyJWT
-pwdlib[argon2]
-cryptography
+pydantic==2.13.5
+pydantic-settings==2.15.0
+python-dotenv==1.2.3
+email-validator==2.3.0
+fastapi-mail==1.6.8
+itsdangerous==2.2.0
+PyJWT==2.15.1
+pwdlib[argon2]==0.3.1
+cryptography==50.0.2
 
-pytest
-pytest-asyncio
-httpx
-aiosqlite
+pytest==9.1.1
+pytest-asyncio==1.4.0
+httpx==0.28.1
+aiosqlite==0.22.1
 
-Pillow>=11.1
-python-multipart>=0.0.20
+Pillow==13.0.0
+python-multipart==0.0.34

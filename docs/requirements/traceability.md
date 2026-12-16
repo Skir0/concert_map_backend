@@ -12,7 +12,7 @@
 | Смена email и пароля с подтверждением по почте | `POST /api/auth/change-email/request`, `POST /api/auth/change-email/confirm`, `POST /api/auth/change-password/request`, `POST /api/auth/change-password/confirm` | `app/api/account_changes.py`, `app/services/account_changes.py` | `tests/test_account_changes.py` |
 | Просмотр событий, ближайших событий, городов, карточки события и новостей события | `GET /api/events`, `GET /api/events/upcoming`, `GET /api/events/cities`, `GET /api/events/{event_id}`, `GET /api/events/{event_id}/news` | `app/api/events.py`, `app/services/events.py` | `tests/test_event_filters.py`, `tests/test_event_dates.py`, `tests/test_city_extraction.py`, `tests/test_event_news.py` |
 | Прокси-доступ к событиям Timepad | `GET /api/timepad/events/`, `GET /api/timepad/events/{event_id}` | `app/api/timepad_events.py`, `app/services/timepad.py` | `tests/test_timepad_endpoints.py`, `tests/test_timepad_service.py` |
-| Синхронизация событий Timepad и журнал запусков | `POST /api/sync/timepad`, `POST /api/sync/timepad/{city}`, `GET /api/sync/timepad/{sync_id}` | `app/api/sync.py`, `app/services/event_sync.py`, `app/services/sync_worker.py`, `app/services/timepad.py`, `app/schemas/timepad_event.py` | `tests/test_sync_and_events.py`, `tests/test_sync_window.py`, `tests/test_sync_worker.py`, `tests/test_services.py`, `tests/test_timepad_payload.py` |
+| Синхронизация событий Timepad и журнал запусков | `POST /api/sync/timepad`, `POST /api/sync/timepad/{city}`, `GET /api/sync/timepad/{sync_id}` | `app/api/sync.py`, `app/services/event_sync.py`, `app/services/sync_worker.py`, `app/services/timepad.py`, `app/schemas/timepad_event.py` | `tests/test_sync_and_events.py`, `tests/test_sync_window.py`, `tests/test_sync_worker.py`, `tests/test_event_sync.py`, `tests/test_timepad_payload.py` |
 | Автоматическая синхронизация полного каталога каждые 8 часов и очистка событий старше 3 календарных месяцев с зависимыми группами | Фоновая задача FastAPI; интервал `TIMEPAD_SYNC_INTERVAL_SECONDS` | `app/main.py`, `app/services/sync_worker.py`, `app/services/event_sync.py`, `app/services/timepad.py` | `tests/test_sync_worker.py`, `tests/test_event_retention.py`, `tests/test_sync_window.py` |
 | Выбор и сохранение языка интерфейса RU/BE/EN | `GET/PUT /api/preferences/language` | `app/api/language_preferences.py`, `app/services/language_preference.py`, `concert_map_frontend/src/contexts/LanguageContext.tsx` | `tests/test_language_preferences.py`, `concert_map_frontend/tests/LanguageContext.test.tsx` |
 | Просмотр событий из локальной базы и фильтры по названию, исполнителю, месту | `GET /api/db/events/`, `GET /api/db/events/{event_id}` | `app/api/db_events.py`, `app/services/events.py` | `tests/test_event_filters.py`, `tests/test_sync_and_events.py` |
@@ -69,7 +69,8 @@
 1. При запуске backend планировщик создаёт полный запуск Timepad; далее запуск
    повторяется с интервалом 8 часов по умолчанию.
 2. Backend получает все страницы событий из окна от текущего времени до трёх
-   месяцев вперёд и идемпотентно добавляет новые или обновляет изменённые записи.
+   месяцев вперёд и добавляет только новые с валидными координатами.
+   Существующие записи не обновляются, удалённые администратором не возвращаются.
 3. Только после успешной загрузки и сохранения backend удаляет события с датой
    начала раньше текущего времени минус три календарных месяца. Связанные группы
    и зависимые записи удаляются через ORM-каскады и внешние ключи.

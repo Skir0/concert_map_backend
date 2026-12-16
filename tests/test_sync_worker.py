@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock, Mock
 
 import httpx
@@ -80,3 +81,17 @@ async def test_recover_stale_runs(session, stale_ids):
     session.execute.return_value = result
     assert await sync_worker.recover_stale_sync_runs() == len(stale_ids)
     assert session.commit.await_count == int(bool(stale_ids))
+
+
+async def test_scheduler_recovers_stale_runs_before_first_sync(monkeypatch):
+    calls = []
+    monkeypatch.setattr(sync_worker, "recover_stale_sync_runs",
+                        AsyncMock(side_effect=lambda: calls.append("recover")))
+    monkeypatch.setattr(sync_worker, "start_scheduled_timepad_sync",
+                        AsyncMock(side_effect=lambda: calls.append("sync")))
+    monkeypatch.setattr(sync_worker.asyncio, "sleep", AsyncMock(side_effect=asyncio.CancelledError))
+
+    with pytest.raises(asyncio.CancelledError):
+        await sync_worker.timepad_sync_scheduler(60)
+
+    assert calls == ["recover", "sync"]

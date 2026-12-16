@@ -1,9 +1,11 @@
 import httpx
 import pytest
 import pytest_asyncio
+from sqlalchemy.orm import selectinload
 
 from app.main import app
 from app.models import User
+from app.schemas.user import UserResponse
 from app.services.auth import COOKIE_NAME
 from app.services.email_verification import serializer
 
@@ -55,8 +57,9 @@ async def test_update_only_current_user_field(profile_client, field, value, expe
         assert response.json() == expected_profile
     assert (await client.get("/api/auth/me")).json() == expected_profile
     async with sessions() as session:
-        saved = await session.get(User, profile["id"])
-        assert {key: getattr(saved, key) for key in expected_profile} == expected_profile
+        # roles — связь: в async её нужно загружать явно.
+        saved = await session.get(User, profile["id"], options=[selectinload(User.roles)])
+        assert UserResponse.model_validate(saved).model_dump(mode="json") == expected_profile
         untouched = await session.get(User, other.id)
         assert (untouched.name, untouched.age, untouched.city, untouched.email) == (
             "Другой пользователь", 40, "Москва", "other@example.com",
