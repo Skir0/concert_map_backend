@@ -17,7 +17,6 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 COPY app ./app
 COPY scripts/seed_test_users.py ./scripts/seed_test_users.py
-COPY scripts/reformat_event_addresses.py ./scripts/reformat_event_addresses.py
 
 EXPOSE 8000
 
