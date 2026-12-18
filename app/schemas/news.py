@@ -2,6 +2,8 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.text import clean_text
+
 
 def _validate_news_url(value: str | None) -> str | None:
     if value is None:
@@ -25,7 +27,7 @@ class NewsCreate(BaseModel):
     @field_validator("title")
     @classmethod
     def validate_title(cls, value: str) -> str:
-        cleaned = value.strip()
+        cleaned = clean_text(value)
         if not cleaned:
             raise ValueError("title must not be empty")
         return cleaned
@@ -48,7 +50,7 @@ class NewsUpdate(BaseModel):
     def validate_title(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        cleaned = value.strip()
+        cleaned = clean_text(value)
         if not cleaned:
             raise ValueError("title must not be empty")
         return cleaned
@@ -76,7 +78,7 @@ class AdminNewsCreate(BaseModel):
     @field_validator("title")
     @classmethod
     def validate_title(cls, value: str) -> str:
-        cleaned = value.strip()
+        cleaned = clean_text(value)
         if not cleaned:
             raise ValueError("title must not be empty")
         return cleaned
@@ -108,7 +110,7 @@ class AdminNewsUpdate(BaseModel):
     def validate_title(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        cleaned = value.strip()
+        cleaned = clean_text(value)
         if not cleaned:
             raise ValueError("title must not be empty")
         return cleaned

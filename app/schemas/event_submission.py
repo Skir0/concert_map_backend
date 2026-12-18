@@ -6,6 +6,8 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.text import clean_text
+
 
 class EventSubmissionCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -27,10 +29,10 @@ class EventSubmissionCreate(BaseModel):
 
     @field_validator("title", "venue_name", "city", "organizer_name", "artist_name", "description", "venue_address")
     @classmethod
-    def strip_and_validate_strings(cls, value):
+    def strip_and_validate_strings(cls, value, info):
         if value is None:
             return value
-        cleaned = value.strip()
+        cleaned = clean_text(value, keep_newlines=info.field_name == "description")
         if not cleaned:
             return None
         return cleaned

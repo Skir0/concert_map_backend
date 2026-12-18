@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 from math import isfinite
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.text import clean_text
+
 CITY_NAMES = {"msk": "Москва", "spb": "Санкт-Петербург"}
 
 
@@ -17,6 +19,11 @@ class TimepadLocation(BaseModel):
     city: str | None = None
     address: str | None = None
     coordinates: tuple[float, float] | None = None
+
+    @field_validator("address")
+    @classmethod
+    def clean_address(cls, value):
+        return clean_text(value) or None if value is not None else None
 
     @field_validator("coordinates", mode="before")
     @classmethod
@@ -43,7 +50,7 @@ class TimepadEventPayload(BaseModel):
     @field_validator("name")
     @classmethod
     def valid_name(cls, value):
-        value = value.strip()
+        value = clean_text(value)
         if not value:
             raise ValueError("Event name is empty")
         return value

@@ -65,3 +65,11 @@ async def test_pagination_uses_fixed_window_and_concert_filter(monkeypatch):
     assert len(events)==1
     assert [c['skip'] for c in calls]==[0,1]
     assert all(c['category_ids']=='460' and c['cities']=='Москва' and c['starts_at_min']==start.isoformat() and c['starts_at_max']==end.isoformat() for c in calls)
+
+
+def test_event_name_and_address_are_decoded_from_html_entities():
+    raw = payload(location={'address': 'ул.&nbsp;Ленина,&#32;5 <b>вход</b> со двора'})
+    raw['name'] = 'Новогодний квартирник &quot;Ындустрии&quot; &amp; друзья'
+    event = parse_timepad_event(raw)
+    assert event.name == 'Новогодний квартирник "Ындустрии" & друзья'
+    assert event.location.address == 'ул. Ленина, 5 вход со двора'

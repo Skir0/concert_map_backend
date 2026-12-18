@@ -1,4 +1,3 @@
-import html
 import logging
 import re
 from datetime import datetime
@@ -11,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import TRACE
+from app.core.text import clean_text
 from app.models.event import Event
 from app.models.excluded_event import ExcludedTimepadEvent
 from app.services.geocoding import GeocodingService, parse_street_address
@@ -192,8 +192,7 @@ class EventSyncService:
     @staticmethod
     def _clean_address(address: str) -> str | None:
         """Адрес, который не удалось разобрать: без HTML и лишних пробелов."""
-        text = re.sub(r"<[^>]*>", " ", html.unescape(address))
-        return " ".join(text.split()) or None
+        return clean_text(address) or None
 
     @staticmethod
     def _first_coordinates(results: list[dict[str, Any]]) -> tuple[float, float] | None:
