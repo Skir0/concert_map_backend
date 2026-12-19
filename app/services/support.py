@@ -126,8 +126,8 @@ async def get_chat_read_info(db: AsyncSession, chat: SupportChat, reader_id: int
 
 async def attach_chat_read_info(db: AsyncSession, chat: SupportChat, reader_id: int) -> SupportChat:
     last_read_message_id, unread_count = await get_chat_read_info(db, chat, reader_id)
-    setattr(chat, "last_read_message_id", last_read_message_id)
-    setattr(chat, "unread_count", unread_count)
+    chat.last_read_message_id = last_read_message_id
+    chat.unread_count = unread_count
     return chat
 
 

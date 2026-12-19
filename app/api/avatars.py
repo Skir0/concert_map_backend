@@ -83,7 +83,7 @@ def get_avatar(key: str):
         if key != f"{UUID(key.removesuffix('.webp')).hex}.webp":
             raise ValueError
     except ValueError:
-        raise HTTPException(404, "Avatar not found")
+        raise HTTPException(404, "Avatar not found") from None
     path = Path(settings.avatar_storage_dir) / key
     if not path.is_file():
         raise HTTPException(404, "Avatar not found")

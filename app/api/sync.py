@@ -82,7 +82,7 @@ async def _run_sync(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Sync is already running",
-        )
+        ) from None
     await db.refresh(run)
 
     logger.info(

@@ -5,7 +5,6 @@ import pytest
 from pydantic import ValidationError, SecretStr
 from app.schemas.timepad_event import parse_timepad_event
 from app.services.timepad import TimepadService, _make_client
-from app.services.event_sync import EventSyncService
 from app.core.config import settings
 
 

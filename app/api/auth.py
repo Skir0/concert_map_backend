@@ -42,9 +42,9 @@ async def verify_email(token: str, db: AsyncSession = Depends(get_db)):
     try:
         user_id = serializer.loads(token, max_age=3600)
     except SignatureExpired:
-        raise HTTPException(status_code=400, detail="Link expired. Register again.")
+        raise HTTPException(status_code=400, detail="Link expired. Register again.") from None
     except BadSignature:
-        raise HTTPException(status_code=400, detail="Invalid verification token")
+        raise HTTPException(status_code=400, detail="Invalid verification token") from None
 
     user = await db.get(User, user_id)
     if user is None:

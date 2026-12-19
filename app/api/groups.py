@@ -63,7 +63,7 @@ async def create_group(
             db, telegram_group_service
         ).create_group(data, user.id)
     except EventNotFound:
-        raise HTTPException(status_code=404, detail="Event not found")
+        raise HTTPException(status_code=404, detail="Event not found") from None
     except MembershipConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except TelegramGroupServiceNotConfigured as exc:
@@ -134,7 +134,7 @@ async def join_group(
             db, TelegramGroupService()
         ).join_group(group_id, user.id)
     except GroupNotFound:
-        raise HTTPException(status_code=404, detail="Group not found")
+        raise HTTPException(status_code=404, detail="Group not found") from None
     except MembershipConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"group": group, "application": application}

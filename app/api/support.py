@@ -14,7 +14,7 @@ from app.schemas.support import (
 )
 from app.services.support import (
     assign_admin, attach_chat_read_info, change_status, create_or_get_chat, get_chat_for_access,
-    list_admin_chats, list_messages, list_user_chats, mark_chat_read, send_message,
+    list_admin_chats, list_messages, list_user_chats, mark_chat_read,
 )
 from app.services.support_crypto import decrypt_message
 
@@ -219,7 +219,6 @@ async def get_admin_chat_messages(
     db: AsyncSession = Depends(get_db),
 ):
     from sqlalchemy import select
-    from sqlalchemy.orm import selectinload
     from app.models.support import SupportChat
 
     chat = await db.scalar(select(SupportChat).where(SupportChat.id == chat_id))

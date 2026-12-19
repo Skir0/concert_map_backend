@@ -1,0 +1,17 @@
+[tool.ruff]
+target-version = "py314"
+extend-exclude = ["migrations/versions", "log", "data"]
+
+[tool.ruff.lint]
+# E/W — стиль pycodestyle, F — ошибки pyflakes, B — вероятные баги (flake8-bugbear).
+# E501 выключен: форматтера в проекте нет, длинные строки с текстами ошибок допустимы.
+select = ["E", "W", "F", "B"]
+ignore = ["E501", "B008"]  # B008: Depends(...) в аргументах — штатный приём FastAPI
+
+[tool.ruff.lint.per-file-ignores]
+# configure_logging() должен вызываться до импорта остальных модулей приложения.
+"app/main.py" = ["E402"]
+# Фикстура-параметр теста намеренно совпадает с именем фикстуры модуля.
+"tests/security/test_hardening.py" = ["F811"]
+# Тесты проверяют любой отказ БД, конкретный тип зависит от драйвера.
+"tests/moderation/test_event_submission_flow.py" = ["B017"]

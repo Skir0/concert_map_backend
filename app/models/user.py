@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from app.models.event import Event
     from app.models.event_submission import EventSubmission
     from app.models.news import News
-    from app.models.rbac import Role, event_admin_events
+    from app.models.rbac import Role
     from app.models.user_experience_log import UserExperienceLog
 
 

@@ -1,6 +1,6 @@
 import pytest
 
-from app.models import Event, News
+from app.models import News
 
 
 @pytest.mark.asyncio

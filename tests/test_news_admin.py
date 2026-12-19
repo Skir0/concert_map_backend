@@ -1,7 +1,6 @@
 import pytest
 import pytest_asyncio
 
-from app.main import app
 from app.models import News, User
 from app.models.rbac import Role, event_admin_events
 from app.services.auth import COOKIE_NAME, create_access_token, password_hasher

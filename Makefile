@@ -1,7 +1,12 @@
-.PHONY: test security security-report zap access-tests
+.PHONY: lint test security security-report zap access-tests
 
 PYTHON ?= .venv/bin/python
 env_value = $$(sed -n 's/^$(1)=//p' deploy/.env | tail -1)
+
+# Статический анализ (ruff, правила в pyproject.toml) и проверка синтаксиса
+lint:
+	$(PYTHON) -m ruff check .
+	$(PYTHON) -m compileall -q app
 
 # Все тесты на хосте с PostgreSQL из Compose, в отдельной базе concerts_test
 test:
